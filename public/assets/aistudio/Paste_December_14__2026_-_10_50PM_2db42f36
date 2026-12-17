@@ -1,0 +1,1294 @@
+RAPIDAMBULANCE
+
+MASTER PRODUCT DEVELOPMENT & TECHNICAL SPECIFICATION
+
+Brand: RapidAmbulance
+Tagline: Every Second Matters.
+Market: Nigeria
+Business Model: Hybrid ambulance network (company-owned/leased fleet and third-party ambulance operators)
+Product Type: Web-based emergency medical logistics and response coordination platform
+Application Strategy: Responsive web application and Progressive Web App (PWA)
+Technology Policy: React.js and JavaScript. Flutter and Dart are not permitted.
+
+---
+
+1. PROJECT VISION
+
+Build RapidAmbulance into a comprehensive emergency medical response, ambulance dispatch and medical logistics platform for Nigeria.
+
+RapidAmbulance must be more than an ambulance booking website. It should operate as a connected emergency response ecosystem linking:
+
+1. Patients and members of the public.
+2. Ambulance operators and service providers.
+3. RapidAmbulance-owned ambulance fleet.
+4. Qualified ambulance crew and medical personnel.
+5. Hospitals and healthcare facilities.
+6. Blood banks.
+7. Oxygen suppliers.
+8. Medical equipment and supply vendors.
+9. Qualified first responders.
+10. Corporate and institutional clients.
+11. Dispatchers and operations coordinators.
+12. Platform administrators and management.
+
+The platform must prioritise emergency access, reliable ambulance allocation, real-time tracking, hospital coordination, verified providers, operational accountability and transparent financial management.
+
+Critical principle: An emergency request must never be blocked by registration, subscription or payment authorisation.
+
+2. BRAND IDENTITY AND DESIGN SYSTEM
+
+Use the official RapidAmbulance purple-led brand identity consistently across every portal, dashboard, mobile screen, website page, email template and promotional interface.
+
+Official colour palette
+
+- Primary Purple: #7025C8
+- Deep Purple: #24123B
+- Light Lavender: #F4F0FA
+- White: #FFFFFF
+- Emergency Red: #E53935
+- Soft Grey: #F5F6F8
+- Success Green: #168A50
+- Warning Amber: #F0A51B
+
+Purple must remain the dominant brand colour. Emergency red must be reserved for SOS actions, critical alerts and emergency warnings.
+
+Design principles
+
+- Premium, modern healthcare technology aesthetic.
+- Clean and accessible interface.
+- Responsive desktop, tablet and mobile layouts.
+- Clear emergency action buttons.
+- Large readable typography.
+- Consistent icons and status indicators.
+- Rounded cards and carefully controlled shadows.
+- Fast-loading pages and minimal unnecessary animation.
+- Accessible contrast and keyboard navigation.
+- Consistent design system across all user roles.
+
+Use Inter as the primary font.
+
+3. MANDATORY TECHNOLOGY STACK
+
+3.1 Frontend
+
+Build the entire frontend using:
+
+- React.js.
+- JavaScript (modern ES202x).
+- Next.js with the App Router.
+- HTML5.
+- CSS3.
+- Tailwind CSS.
+- shadcn/ui where appropriate.
+- Lucide React icons.
+- React Hook Form for complex forms.
+- Zod for client-side validation.
+- TanStack Query for server state and API data management.
+- Zustand or React Context for appropriate shared application state.
+- Recharts for dashboards and analytics.
+
+STRICT TECHNOLOGY RESTRICTION:
+
+- Do not use Flutter.
+- Do not use Dart.
+- Do not build the frontend using FlutterFlow.
+- Do not introduce a Flutter mobile application.
+- Do not create a separate native Android or iOS application in the initial release.
+- Do not mix unrelated frontend frameworks across the portals.
+
+All public-facing interfaces and administrative portals must use the same React.js and JavaScript foundation.
+
+3.2 Backend
+
+Use:
+
+- Node.js.
+- Express.js with JavaScript.
+- RESTful API architecture.
+- Socket.IO for real-time communication.
+- Prisma ORM.
+- Zod for backend request validation.
+- JWT or secure server-managed session authentication.
+- Role-Based Access Control (RBAC).
+
+Organise the backend as a modular monolith initially. Maintain clearly separated business modules so individual services can be extracted later when justified by scale.
+
+3.3 Database
+
+Use:
+
+- PostgreSQL.
+- PostGIS for geographic and location-based operations.
+- Prisma ORM.
+- Redis for caching, temporary state and queue coordination.
+- BullMQ for background jobs.
+
+PostgreSQL must remain the primary source of truth for emergencies, assignments, transactions, users, providers, hospitals and audit records.
+
+3.4 Cloud infrastructure
+
+Recommended infrastructure:
+
+- Google Cloud Run for backend deployment.
+- Google Cloud SQL for PostgreSQL.
+- Managed Redis.
+- Google Cloud Storage for documents and media.
+- Google Secret Manager for credentials.
+- Google Cloud Monitoring and Error Reporting.
+- Firebase Authentication where appropriate.
+- Firebase Cloud Messaging for push notifications.
+
+Use environment-specific configurations for development, staging and production.
+
+3.5 Maps and communication
+
+Integrate:
+
+- Google Maps Platform.
+- Google Maps JavaScript API.
+- Geocoding API.
+- Directions API.
+- Distance Matrix or appropriate Routes API capabilities.
+- Firebase Cloud Messaging.
+- Termii SMS API.
+- Email notification provider.
+- Approved WhatsApp Business integration where required.
+
+Never invent API endpoints or represent an integration as operational before credentials, testing and production verification.
+
+3.6 Payments
+
+Primary payment integration: Monnify.
+
+Paystack may be introduced as a future alternative if required.
+
+All payment processing must be performed securely through backend endpoints and verified webhooks.
+
+4. APPLICATION STRUCTURE
+
+Build one unified React.js application with role-based portals and access control.
+
+The main application must include:
+
+1. Public website and patient portal.
+2. Ambulance provider portal.
+3. Company-owned fleet management portal.
+4. Hospital portal.
+5. Medical logistics portal.
+6. Emergency dispatch command centre.
+7. Corporate and institutional portal.
+8. First responder portal or responder interface.
+9. Super Admin portal.
+
+Each portal must have its own navigation, permissions, dashboards and workflows while sharing the same backend, database and design system.
+
+5. PUBLIC WEBSITE AND PATIENT PORTAL
+
+Create a professional public website with the following navigation:
+
+- Home.
+- Services.
+- Request Ambulance.
+- Track Ambulance.
+- Find Hospitals.
+- Medical Transport.
+- Medical Logistics.
+- Become a Partner.
+- Corporate Solutions.
+- About Us.
+- Contact.
+- Sign In.
+
+Homepage
+
+The homepage must contain:
+
+- Professional RapidAmbulance branding.
+- Clear emergency SOS button.
+- Request an ambulance action.
+- Track ambulance action.
+- Find hospitals action.
+- Medical logistics section.
+- Ambulance partner recruitment section.
+- Corporate emergency coverage section.
+- How RapidAmbulance works.
+- Trust and safety information.
+- Frequently asked questions.
+- Contact and emergency guidance.
+
+Guest emergency request
+
+Allow people to request an ambulance without creating an account.
+
+Collect only essential information:
+
+- Patient or caller name, where available.
+- Caller phone number.
+- Emergency category.
+- Number of patients.
+- GPS location.
+- Manually entered address or landmark.
+- Brief emergency description.
+- Optional additional information.
+
+The emergency form must be short and easy to complete.
+
+Emergency categories:
+
+- Road accident.
+- Serious injury.
+- Breathing difficulty.
+- Cardiac emergency.
+- Stroke symptoms.
+- Maternity emergency.
+- Child emergency.
+- Elderly patient emergency.
+- Unconscious patient.
+- Burns.
+- Drowning.
+- Other or unknown emergency.
+
+Do not delay emergency dispatch because the user has not completed optional fields.
+
+Patient account
+
+Registered users should have:
+
+- Personal profile.
+- Emergency contacts.
+- Dependants and family profiles.
+- Optional medical profile.
+- Allergies and medical conditions.
+- Blood group where voluntarily supplied.
+- Emergency history.
+- Booking history.
+- Scheduled medical transport.
+- Receipts and invoices.
+- Support and complaints.
+
+Sensitive medical information must have strict access controls.
+
+Live ambulance tracking
+
+After an ambulance assignment has been accepted, display:
+
+- Ambulance identifier.
+- Provider name.
+- Assigned crew details where appropriate.
+- Ambulance location.
+- Route to patient.
+- Estimated arrival time.
+- Assignment status.
+- Dispatcher contact details.
+- Relevant emergency updates.
+
+Never display a fabricated location or ETA.
+
+If GPS data is stale or unavailable, clearly communicate that limitation.
+
+6. AMBULANCE PROVIDER PORTAL
+
+Develop a dedicated portal for third-party ambulance operators.
+
+Provider registration
+
+Collect:
+
+- Business or organisation name.
+- CAC information where applicable.
+- Contact person.
+- Telephone number.
+- Email.
+- Office address.
+- Operating territory.
+- Business registration documents.
+- Applicable operational licences.
+- Insurance information.
+- Settlement bank information.
+- Responsible personnel.
+
+Verification workflow
+
+Provider statuses:
+
+- Draft.
+- Submitted.
+- Under Review.
+- Approved.
+- Rejected.
+- Suspended.
+- Expired.
+
+Only approved providers may receive operational assignments.
+
+Ambulance management
+
+Each ambulance must have:
+
+- Unique ambulance ID.
+- Registration number.
+- Make and model.
+- Vehicle year.
+- Ambulance classification.
+- Ownership information.
+- Equipment information.
+- Assigned crew.
+- GPS source.
+- Base location.
+- Service territory.
+- Insurance status.
+- Roadworthiness status.
+- Inspection records.
+- Operational status.
+
+Ambulance categories:
+
+- Basic Life Support (BLS).
+- Advanced Life Support (ALS).
+- Neonatal ambulance.
+- Maternity ambulance.
+- Special patient transport.
+- Air ambulance partners.
+- Boat ambulance partners.
+
+Each category must have documented equipment, staffing and regulatory requirements before approval.
+
+Ambulance statuses
+
+- Available.
+- Assigned.
+- En Route.
+- At Scene.
+- Patient Onboard.
+- Transporting.
+- At Hospital.
+- Returning.
+- Offline.
+- Maintenance.
+- Suspended.
+
+Crew management
+
+Allow providers to register:
+
+- Ambulance drivers.
+- Paramedics.
+- Nurses.
+- Other qualified medical personnel.
+
+Capture qualifications, professional registration, training, verification status, duty schedules and assignment history.
+
+Provider dashboard
+
+Display:
+
+- Total assignments.
+- Accepted assignments.
+- Rejected assignments.
+- Completed trips.
+- Cancelled trips.
+- Acceptance rate.
+- Response performance.
+- Customer feedback.
+- Earnings.
+- Settlement history.
+- Compliance status.
+
+7. COMPANY-OWNED FLEET MANAGEMENT
+
+Create a separate operational module for RapidAmbulance-owned or leased vehicles.
+
+Features:
+
+- Vehicle registration.
+- Fleet allocation.
+- Driver management.
+- Crew assignments.
+- Duty schedules.
+- GPS monitoring.
+- Fuel records.
+- Maintenance schedules.
+- Repairs.
+- Insurance.
+- Roadworthiness.
+- Equipment inventory.
+- Operational expenses.
+- Vehicle utilisation.
+- Performance reports.
+
+Keep company-owned fleet records separate from third-party provider records for accurate reporting and financial accountability.
+
+8. EMERGENCY DISPATCH COMMAND CENTRE
+
+This is one of the most important modules in RapidAmbulance.
+
+Develop a professional dispatch dashboard for dispatchers and operations managers.
+
+Command centre layout
+
+Include:
+
+- Live emergency map.
+- Active emergency queue.
+- Available ambulance map.
+- Ambulance movement and tracking.
+- Emergency request details.
+- Hospital directory and referral status.
+- Assignment controls.
+- Escalation alerts.
+- Dispatcher communication.
+- Incident history.
+- Operational performance metrics.
+
+Emergency queue
+
+Display:
+
+- Emergency reference number.
+- Received time.
+- Emergency category.
+- Location.
+- Number of patients.
+- Priority.
+- Assignment status.
+- Assigned dispatcher.
+- Time elapsed.
+
+Intelligent ambulance matching
+
+The allocation engine must filter eligible ambulances based on:
+
+1. Availability.
+2. Geographic proximity.
+3. Estimated travel time.
+4. Ambulance classification.
+5. Required equipment.
+6. Crew qualifications.
+7. Provider verification.
+8. Service territory.
+9. Vehicle readiness.
+
+Initial configurable ranking weights may include:
+
+- Estimated arrival time: 40%.
+- Clinical suitability: 25%.
+- Crew readiness: 15%.
+- Equipment readiness: 10%.
+- Provider reliability: 10%.
+
+These are initial engineering suggestions, not clinically validated triage rules. Final dispatch rules must be approved by qualified emergency medical professionals.
+
+Human dispatcher oversight
+
+Automated matching must provide recommendations, not remove human operational control.
+
+Dispatchers must be able to:
+
+- Approve suggested assignments.
+- Select another eligible ambulance.
+- Reject unsuitable recommendations.
+- Reassign ambulances.
+- Escalate emergencies.
+- Record assignment decisions.
+- Document reasons for overrides.
+
+Assignment timeout
+
+If an ambulance provider does not respond within the configured period:
+
+- Mark the assignment attempt as timed out.
+- Notify the dispatcher.
+- Attempt the next eligible ambulance.
+- Escalate when necessary.
+- Keep the emergency request active until appropriately resolved.
+
+Never silently discard an emergency because a provider rejects it.
+
+Emergency status workflow
+
+Implement a strict state machine:
+
+1. NEW_REQUEST.
+2. TRIAGED.
+3. AWAITING_ASSIGNMENT.
+4. ASSIGNED.
+5. CREW_ACCEPTED.
+6. EN_ROUTE_TO_PATIENT.
+7. ARRIVED_AT_SCENE.
+8. PATIENT_ONBOARD.
+9. EN_ROUTE_TO_HOSPITAL.
+10. ARRIVED_AT_HOSPITAL.
+11. HANDOVER_COMPLETED.
+12. CLOSED.
+
+Exception statuses:
+
+- CANCELLED.
+- DUPLICATE.
+- FALSE_ALARM.
+- FAILED_ASSIGNMENT.
+- UNABLE_TO_LOCATE_PATIENT.
+- ESCALATED.
+
+Every transition must be validated and recorded in the incident audit trail.
+
+Emergency prioritisation must follow approved clinical protocols rather than simple first-in-first-out ordering.
+
+9. HOSPITAL PORTAL
+
+Build a dedicated portal for verified hospitals and healthcare facilities.
+
+Hospital registration
+
+Capture:
+
+- Hospital name.
+- Address.
+- GPS coordinates.
+- Licence and verification documents.
+- Emergency contact.
+- Responsible administrators.
+- Services offered.
+- Operating hours.
+- Emergency department information.
+
+Hospital capabilities
+
+Allow hospitals to specify:
+
+- Trauma care.
+- Maternity.
+- Neonatal.
+- Paediatrics.
+- Surgery.
+- Intensive Care Unit.
+- Cardiac care.
+- General emergency.
+- Diagnostics.
+- Specialist services.
+
+Hospital capacity management
+
+Create a capacity dashboard for:
+
+- ICU beds.
+- General beds.
+- Maternity beds.
+- Neonatal beds.
+- Theatre availability.
+- Emergency receiving status.
+- Specialist availability.
+
+Every capacity record must show its last update time.
+
+Distinguish between:
+
+- Confirmed available.
+- Reported available.
+- Unknown.
+- Unavailable.
+
+Never present unconfirmed capacity as guaranteed availability.
+
+Hospital referrals
+
+Enable:
+
+- Incoming ambulance referrals.
+- Referral notifications.
+- Accept or reject referral.
+- Rejection reason.
+- Alternative facility selection.
+- Expected arrival notification.
+- Ambulance arrival confirmation.
+- Patient handover documentation.
+
+10. MEDICAL LOGISTICS MODULE
+
+Develop a separate medical logistics ecosystem.
+
+Blood bank coordination
+
+Features:
+
+- Verified blood bank directory.
+- Blood group information.
+- Inventory availability.
+- Availability update timestamps.
+- Hospital blood requests.
+- Reservation workflow.
+- Delivery coordination.
+- Request history.
+
+Only appropriately licensed facilities may handle blood collection, screening, storage and distribution.
+
+Do not create an unregulated blood trading marketplace.
+
+Oxygen logistics
+
+Features:
+
+- Approved oxygen supplier registration.
+- Oxygen cylinder inventory.
+- Equipment information.
+- Availability.
+- Request management.
+- Delivery scheduling.
+- Delivery tracking.
+- Invoices and payments.
+
+Medical supplies
+
+Create a marketplace for approved medical equipment and supplies vendors.
+
+Features:
+
+- Vendor registration.
+- Product catalogue.
+- Product availability.
+- Quotations.
+- Orders.
+- Invoices.
+- Fulfilment.
+- Delivery tracking.
+- Vendor performance.
+
+11. FIRST RESPONDER NETWORK
+
+Create a verified first responder network.
+
+Features:
+
+- Responder registration.
+- Qualification verification.
+- Training records.
+- Service area.
+- Availability status.
+- Emergency notifications.
+- Response acknowledgement.
+- Assignment history.
+- Performance records.
+
+Only appropriately qualified responders may receive assignments within their approved scope.
+
+First responders must never delay professional ambulance dispatch.
+
+12. CORPORATE AND INSTITUTIONAL PORTAL
+
+Target organisations including:
+
+- Oil and gas companies.
+- Construction companies.
+- Manufacturing facilities.
+- Schools.
+- Universities.
+- Hotels.
+- Churches.
+- Event organisers.
+- Shopping malls.
+- Transport companies.
+
+Corporate features
+
+- Corporate account registration.
+- Employee emergency profiles.
+- Emergency contacts.
+- Company locations.
+- Coverage agreements.
+- Ambulance standby requests.
+- Incident records.
+- Invoice management.
+- Subscription management.
+- Service utilisation reports.
+- Contract renewal.
+
+Subscription packages
+
+Create configurable plans:
+
+- Basic Corporate.
+- Business Plus.
+- Enterprise.
+- Institutional.
+- Event Coverage.
+
+Pricing, entitlements and coverage must be configurable by authorised administrators.
+
+13. PAYMENTS AND FINANCIAL MANAGEMENT
+
+Integrate Monnify as the primary payment gateway.
+
+Payment functionality
+
+- Card payments.
+- Bank transfers.
+- Virtual accounts where supported.
+- Corporate invoicing.
+- Provider settlements.
+- Refunds.
+- Commission management.
+- Payment reconciliation.
+- Transaction history.
+
+Financial modules
+
+Track separately:
+
+- Company-owned ambulance revenue.
+- Third-party provider charges.
+- Platform commissions.
+- Corporate subscriptions.
+- Medical logistics revenue.
+- Refunds.
+- Provider payables.
+- Operating expenses.
+
+Use a properly reconciled ledger with double-entry accounting principles or an equivalent auditable accounting model.
+
+Payment security
+
+- Verify transactions server-side.
+- Verify webhook signatures.
+- Implement idempotency.
+- Never trust frontend payment redirects.
+- Keep secret keys on the server.
+- Never store complete card details.
+- Record payment and settlement events.
+
+Emergency payment policy: Emergency dispatch must not depend on payment authorisation.
+
+Support sponsored emergency requests, corporate coverage, institutional coverage, insurance arrangements, approved subsidies and post-service billing.
+
+Do not automatically charge saved payment methods without appropriate user authorisation.
+
+Any stored-value wallet functionality must undergo legal and payment-partner review.
+
+14. SUPER ADMIN PORTAL
+
+Build a comprehensive Super Admin dashboard.
+
+Overview metrics
+
+Display:
+
+- Total registered users.
+- Total providers.
+- Approved providers.
+- Total ambulances.
+- Available ambulances.
+- Active emergencies.
+- Completed emergencies.
+- Hospitals.
+- Corporate clients.
+- Average response performance.
+- Total revenue.
+- Provider payables.
+- Outstanding settlements.
+- Complaints.
+
+Admin navigation
+
+1. Overview.
+2. Emergency Management.
+3. Dispatch Command Centre.
+4. Ambulances.
+5. Providers.
+6. Crew Management.
+7. Owned Fleet.
+8. Hospitals.
+9. Medical Logistics.
+10. Blood Banks.
+11. Oxygen Suppliers.
+12. Medical Suppliers.
+13. Corporate Clients.
+14. First Responders.
+15. Payments.
+16. Settlements.
+17. Subscriptions.
+18. Compliance.
+19. Customer Support.
+20. Reports and Analytics.
+21. Geography and Territories.
+22. Users and Roles.
+23. Notifications.
+24. System Settings.
+25. Audit Logs.
+
+Role-based administration
+
+Implement granular roles:
+
+- Super Admin.
+- Operations Manager.
+- Dispatch Supervisor.
+- Dispatcher.
+- Fleet Manager.
+- Provider Verification Officer.
+- Hospital Coordinator.
+- Finance Officer.
+- Customer Support Officer.
+- State Coordinator.
+- Compliance Officer.
+
+Every role must have explicitly defined permissions.
+
+Sensitive administrative actions must be logged and, where appropriate, require additional approval.
+
+15. DATABASE ARCHITECTURE
+
+Use PostgreSQL with PostGIS and Prisma ORM.
+
+Design a relational database with appropriate foreign keys, indexes, unique constraints and transaction boundaries.
+
+Identity and access
+
+- User.
+- Role.
+- Permission.
+- UserRole.
+- UserSession.
+- LoginHistory.
+- EmergencyContact.
+- Dependant.
+- MedicalProfile.
+- ConsentRecord.
+
+Organisations
+
+- Organisation.
+- OrganisationMember.
+- CorporateContract.
+- CorporateEmployee.
+- ServiceTerritory.
+
+Providers and fleet
+
+- Provider.
+- ProviderDocument.
+- ProviderVerification.
+- Ambulance.
+- AmbulanceCategory.
+- CrewMember.
+- CrewQualification.
+- CrewAssignment.
+- VehicleInspection.
+- VehicleMaintenance.
+- EquipmentInventory.
+
+Emergency management
+
+- EmergencyRequest.
+- EmergencyPatient.
+- EmergencyAssessment.
+- EmergencyAssignment.
+- AssignmentAttempt.
+- DispatchDecision.
+- IncidentEvent.
+- IncidentAttachment.
+- PatientHandover.
+- EmergencyContactNotification.
+
+Location
+
+- AmbulanceLocation.
+- LocationHistory.
+- Geofence.
+- RouteRecord.
+- ServiceArea.
+
+Hospitals
+
+- Hospital.
+- HospitalService.
+- HospitalCapacity.
+- HospitalContact.
+- HospitalReferral.
+- ReferralEvent.
+
+Medical logistics
+
+- BloodBank.
+- BloodInventory.
+- BloodRequest.
+- OxygenSupplier.
+- OxygenInventory.
+- MedicalSupplier.
+- MedicalProduct.
+- SupplyOrder.
+- SupplyDelivery.
+
+First responders
+
+- Responder.
+- ResponderQualification.
+- ResponderAvailability.
+- ResponderAssignment.
+
+Finance
+
+- Booking.
+- PricingRule.
+- Payment.
+- PaymentWebhook.
+- WalletAccount, if legally approved.
+- LedgerAccount.
+- LedgerTransaction.
+- LedgerEntry.
+- ProviderSettlement.
+- Refund.
+- Invoice.
+- Subscription.
+- CommissionRule.
+
+Administration
+
+- Notification.
+- NotificationTemplate.
+- SupportTicket.
+- Complaint.
+- AuditLog.
+- SystemSetting.
+- IntegrationCredential.
+- WebhookEvent.
+
+Database security and integrity
+
+- Use UUID primary keys.
+- Use UTC timestamps.
+- Use decimal types for monetary values.
+- Use PostGIS geography/geometry types for location queries.
+- Index geographic, status, date and relationship fields appropriately.
+- Encrypt sensitive information.
+- Separate sensitive medical information from ordinary profile information.
+- Apply retention and deletion policies.
+- Never store plaintext passwords or OTPs.
+- Never store full payment card details.
+- Record critical state changes in immutable or tamper-evident audit records.
+
+16. API ARCHITECTURE
+
+Use "/api/v1/" as the base API prefix.
+
+Authentication
+
+- POST "/auth/send-otp"
+- POST "/auth/verify-otp"
+- POST "/auth/login"
+- POST "/auth/logout"
+
+Emergencies
+
+- POST "/emergencies"
+- GET "/emergencies"
+- GET "/emergencies/:id"
+- POST "/emergencies/:id/cancel"
+
+Dispatch
+
+- GET "/dispatch/queue"
+- POST "/dispatch/:id/assign"
+- POST "/dispatch/:id/escalate"
+- POST "/dispatch/:id/reassign"
+
+Ambulances
+
+- GET "/ambulances"
+- POST "/ambulances"
+- PATCH "/ambulances/:id"
+- GET "/ambulances/nearby"
+- PATCH "/ambulances/:id/status"
+
+Assignments
+
+- POST "/assignments/:id/accept"
+- POST "/assignments/:id/reject"
+- PATCH "/assignments/:id/status"
+
+Tracking
+
+- POST "/tracking/location"
+- GET "/tracking/:assignmentId"
+
+Hospitals
+
+- GET "/hospitals"
+- GET "/hospitals/nearby"
+- POST "/hospitals"
+- PATCH "/hospitals/:id/capacity"
+
+Payments
+
+- POST "/payments/initialize"
+- GET "/payments/:id"
+- POST "/payments/webhooks/monnify"
+
+Providers
+
+- POST "/providers/register"
+- GET "/providers/dashboard"
+- GET "/providers/assignments"
+
+Implement validation, authentication, RBAC, ownership checks, rate limiting, structured errors and API documentation.
+
+17. REAL-TIME COMMUNICATION
+
+Use Socket.IO for live application updates.
+
+Important events:
+
+- Emergency received.
+- Dispatcher acknowledgement.
+- Ambulance assignment.
+- Crew acceptance.
+- Crew rejection.
+- GPS location update.
+- Arrival at scene.
+- Patient onboard.
+- Hospital arrival.
+- Patient handover.
+- Cancellation.
+- Escalation.
+
+Persist critical events in PostgreSQL.
+
+WebSocket messages must not be the only record of a critical emergency event.
+
+Implement reconnection, retry, event ordering and idempotency.
+
+Use Redis and BullMQ for appropriate background tasks such as notifications, assignment timeouts and scheduled jobs.
+
+18. PROGRESSIVE WEB APPLICATION
+
+RapidAmbulance must be a responsive PWA.
+
+Requirements:
+
+- Installable from supported browsers.
+- Mobile-friendly interface.
+- Web app manifest.
+- Service worker.
+- Cached static assets.
+- Offline connectivity indicator.
+- Safe reconnection.
+- Responsive layouts.
+- Push notifications where supported.
+
+Do not claim an emergency request has been dispatched when the server has not confirmed receipt.
+
+If the user loses connectivity before server confirmation, display a clear warning and provide an appropriate telephone fallback.
+
+Background GPS behaviour varies across browsers and operating systems. Do not promise continuous tracking when the platform cannot guarantee it.
+
+19. SECURITY AND REGULATORY COMPLIANCE
+
+Implement:
+
+- Role-based access control.
+- Multi-factor authentication for privileged accounts.
+- Secure session management.
+- HTTPS.
+- Encryption in transit and at rest.
+- Input validation.
+- SQL injection protection.
+- XSS protection.
+- CSRF protection where applicable.
+- Rate limiting.
+- Secure document uploads.
+- Malware scanning.
+- Verified payment webhooks.
+- Audit logging.
+- Backup and disaster recovery.
+- Credential rotation.
+- Access revocation.
+- Incident response procedures.
+
+Nigerian regulatory considerations
+
+Design the platform to comply with applicable requirements, including:
+
+- Nigeria Data Protection Act 2023.
+- NDPC guidance and applicable data protection requirements.
+- Applicable health-sector rules.
+- Ambulance service licensing and operational requirements.
+- Vehicle roadworthiness and insurance.
+- Professional qualifications and registrations.
+- Patient confidentiality.
+- Medical record access controls.
+- Appropriate emergency medical operating procedures.
+
+Conduct a Data Protection Impact Assessment because the platform processes sensitive medical and location information.
+
+Engage relevant federal and state health authorities, NEMSAS, professional regulators, emergency agencies and hospitals to establish applicable operating approvals and partnerships.
+
+Coordinate with Nigeria's 112 emergency service. RapidAmbulance must not misrepresent itself as a replacement for the national emergency number.
+
+20. DEVELOPMENT PHASES
+
+Build the platform in controlled development phases.
+
+Phase 0: Technical foundation
+
+- Create the Next.js React JavaScript frontend.
+- Establish the design system.
+- Configure the Node.js and Express.js backend.
+- Set up PostgreSQL and PostGIS.
+- Configure Prisma ORM.
+- Establish authentication and RBAC.
+- Set up logging and environment configuration.
+
+Phase 1: Public website and patient portal
+
+- Public homepage.
+- Guest SOS.
+- Emergency request workflow.
+- Patient registration.
+- User profiles.
+- Emergency contacts.
+- Dependants.
+- Emergency history.
+
+Phase 2: Provider and fleet management
+
+- Provider onboarding.
+- Verification workflow.
+- Ambulance registration.
+- Crew registration.
+- Fleet dashboard.
+- Company-owned fleet management.
+
+Phase 3: Dispatch and tracking
+
+- Dispatch command centre.
+- Emergency queue.
+- Ambulance matching.
+- Human dispatcher override.
+- GPS tracking.
+- Socket.IO real-time events.
+- Escalation and assignment timeout.
+
+Phase 4: Hospital coordination
+
+- Hospital onboarding.
+- Hospital directory.
+- Capabilities.
+- Capacity management.
+- Referrals.
+- Patient handover.
+
+Phase 5: Finance
+
+- Pricing rules.
+- Monnify integration.
+- Payments.
+- Invoices.
+- Provider settlements.
+- Refunds.
+- Financial reporting.
+
+Phase 6: Medical logistics
+
+- Blood bank coordination.
+- Oxygen logistics.
+- Medical supplies marketplace.
+- Supplier management.
+- Delivery management.
+
+Phase 7: Corporate and institutional services
+
+- Corporate registration.
+- Employee profiles.
+- Coverage agreements.
+- Ambulance standby.
+- Invoices.
+- Subscription management.
+
+Phase 8: Administration and analytics
+
+- Super Admin dashboard.
+- User management.
+- Compliance.
+- Reports.
+- Audit logs.
+- Customer support.
+- Geography and system settings.
+
+Phase 9: Testing and controlled launch
+
+- Functional testing.
+- API testing.
+- Security testing.
+- Load testing.
+- Emergency simulation.
+- GPS testing.
+- Payment reconciliation testing.
+- Provider onboarding.
+- Dispatcher training.
+- Hospital onboarding.
+- Regulatory readiness review.
+- Controlled pilot launch.
+
+21. IMPLEMENTATION AND QUALITY REQUIREMENTS
+
+The application must be developed as a working production-oriented system, not merely a collection of static dashboard screens.
+
+For every module:
+
+1. Build the React.js interface.
+2. Build the corresponding backend endpoints.
+3. Create the database models and migrations.
+4. Implement permissions.
+5. Connect the frontend to real backend data.
+6. Implement loading, empty, success and error states.
+7. Validate all important workflows.
+8. Test responsive layouts.
+9. Document the module.
+10. Test security and failure conditions.
+
+Do not use fabricated statistics in live dashboards.
+
+Do not hardcode sample users, emergency requests, vehicle locations, provider earnings or hospital capacity as production data.
+
+Use clearly labelled demo data only in development and testing environments.
+
+Every important action must have a working backend implementation.
+
+Never expose API secrets or privileged credentials in frontend JavaScript.
+
+Maintain reusable components, clean project structure, modular code and documented APIs.
+
+22. PILOT LAUNCH STRATEGY
+
+RapidAmbulance should launch in one selected pilot territory before expanding across Nigeria.
+
+Indicative pilot planning targets:
+
+- 2–3 company-owned or leased ambulances.
+- 5–10 verified third-party ambulance partners.
+- 5–10 participating hospitals.
+- 2–3 verified blood bank partners.
+- 6–8 dispatchers across shifts.
+- 1–2 operations supervisors.
+- 1–2 fleet or field coordinators.
+- Technical support coverage.
+
+These are initial planning estimates, not fixed operational requirements. Final staffing and fleet capacity must be determined by territory, service hours, demand, response objectives and clinical requirements.
+
+Do not begin public emergency operations until provider verification, dispatch procedures, hospital coordination, staffing, insurance, applicable approvals and emergency escalation procedures are in place.
+
+23. FINAL DEVELOPMENT DIRECTIVE
+
+Build RapidAmbulance as a premium, scalable Nigerian emergency medical logistics and ambulance coordination platform.
+
+The mandatory frontend is React.js + JavaScript using Next.js.
+
+The mandatory backend foundation is Node.js + Express.js using JavaScript.
+
+Use PostgreSQL, PostGIS, Prisma, Redis, BullMQ, Socket.IO, Google Maps, Firebase services, Monnify and Google Cloud infrastructure as specified.
+
+Flutter and Dart must not appear in the implementation.
+
+All portals must share one consistent purple-led design system and one secure backend architecture.
+
+The platform must support real emergency workflows, human dispatcher oversight, verified ambulance operators, accurate GPS tracking, hospital coordination, financial accountability and scalable national expansion.
+
+RapidAmbulance — Every Second Matters.

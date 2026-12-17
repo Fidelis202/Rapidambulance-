@@ -1,0 +1,6 @@
+{
+  "name": "RapidAmbulance",
+  "description": "Every Second Matters — Nigeria's connected emergency medical response, ambulance dispatch, and medical logistics platform.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
