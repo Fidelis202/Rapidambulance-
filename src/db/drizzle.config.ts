@@ -18,6 +18,7 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'postgresql',
   schemaFilter: ['public'],
+  extensionsFilters: ['postgis'],
   dbCredentials: {
     host: sqlHost,
     user,

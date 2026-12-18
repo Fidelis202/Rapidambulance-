@@ -80,7 +80,15 @@ export function createRapidApp() {
       if (!em) return;
 
       const user = socket.data.dbUser;
-      const hasGuestToken = Boolean(trackingToken) && trackingToken === em.guestTrackingToken;
+      const tokenExpired =
+        Boolean(em.guestTrackingExpiresAt) &&
+        new Date(em.guestTrackingExpiresAt!).getTime() < Date.now();
+      const isClosedForGuest = ['CLOSED', 'CANCELLED', 'COMPLETED', 'HANDED_OVER', 'HANDOVER_COMPLETED'].includes(em.status);
+      const hasGuestToken =
+        Boolean(trackingToken) &&
+        trackingToken === em.guestTrackingToken &&
+        !tokenExpired &&
+        !isClosedForGuest;
       let allowed = hasGuestToken;
 
       if (!allowed && user) {

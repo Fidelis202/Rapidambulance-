@@ -36,6 +36,11 @@ import { useRapidSocket } from '../hooks/useSocket.ts';
 import { useOnlineStatus } from '../hooks/usePWA.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
 import { LiveTrackingMap } from './RapidMap.tsx';
+import { RapidIDCard } from './ecosystem/RapidIDCard.tsx';
+import { FamilyCirclePanel } from './ecosystem/FamilyCirclePanel.tsx';
+import { RapidCareMembershipPanel } from './ecosystem/RapidCareMembershipPanel.tsx';
+import { RapidAssistWidget } from './ecosystem/RapidAssistWidget.tsx';
+import { LowNetworkChannelsPanel } from './ecosystem/LowNetworkChannelsPanel.tsx';
 import {
   EMERGENCY_CATEGORIES,
   WORKFLOW_STEPS,
@@ -1111,100 +1116,105 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({ pathname, onNaviga
       )}
 
       {(section === 'profile' || section === 'contacts' || section === 'dependants' || section === 'account') && (
-        <form onSubmit={handleSaveProfile} className="max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h2 className="text-base font-bold text-[#24123B]">{user?.fullName || 'Patient Profile'}</h2>
-              <p className="text-xs text-slate-500">{user?.email} · NDPA 2023 Protected Health Record</p>
+        <div className="space-y-6">
+          <form onSubmit={handleSaveProfile} className="max-w-3xl bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-[#24123B]">{user?.fullName || 'Patient Profile'}</h2>
+                <p className="text-xs text-slate-500">{user?.email} · NDPA 2023 Protected Health Record</p>
+              </div>
+              <ShieldCheck className="w-5 h-5 text-[#168A50]" />
             </div>
-            <ShieldCheck className="w-5 h-5 text-[#168A50]" />
-          </div>
 
-          {profileLoading && <p className="text-xs text-slate-500">Loading your profile...</p>}
-          {savedMsg && <div className="rounded-xl bg-[#168A50]/10 text-[#168A50] px-4 py-2.5 text-xs font-semibold">{savedMsg}</div>}
+            {profileLoading && <p className="text-xs text-slate-500">Loading your profile...</p>}
+            {savedMsg && <div className="rounded-xl bg-[#168A50]/10 text-[#168A50] px-4 py-2.5 text-xs font-semibold">{savedMsg}</div>}
 
-          {(section === 'profile' || section === 'account') && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-                  <input disabled value={user?.fullName || ''} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Primary Phone</label>
-                  <input type="tel" value={phoneProfile} onChange={(e) => setPhoneProfile(e.target.value)} placeholder="+234 800 000 0000" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Blood Group (Voluntary)</label>
-                  <select value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                    <option value="">Not Disclosed</option>
-                    {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => <option key={bg} value={bg}>{bg}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Account Role</label>
-                  <input disabled value={user?.role || 'PATIENT'} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-[#7025C8]" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Allergies</label>
-                  <input type="text" value={allergies} onChange={(e) => setAllergies(e.target.value)} placeholder="e.g. Penicillin, Latex" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Medical Conditions</label>
-                  <input type="text" value={chronicConditions} onChange={(e) => setChronicConditions(e.target.value)} placeholder="e.g. Asthma, Hypertension" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-              </div>
-            </>
-          )}
-
-          {section === 'contacts' && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-[#24123B]">Emergency Next-of-Kin Contacts</span>
-                <button type="button" onClick={() => setContacts([...contacts, { name: '', relationship: 'Next of Kin', phone: '' }])} className="inline-flex items-center gap-1 text-xs font-semibold text-[#7025C8] hover:underline cursor-pointer">
-                  <UserPlus className="w-3.5 h-3.5" /> Add Contact
-                </button>
-              </div>
-              {contacts.length === 0 && <p className="text-xs text-slate-500 mb-2">No emergency contacts added yet.</p>}
-              <div className="space-y-2">
-                {contacts.map((c, i) => (
-                  <div key={i} className="grid grid-cols-3 gap-2">
-                    <input placeholder="Full Name" value={c.name} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], name: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                    <input placeholder="Relationship" value={c.relationship} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], relationship: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                    <input placeholder="Phone" value={c.phone} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], phone: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+            {(section === 'profile' || section === 'account') && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                    <input disabled value={user?.fullName || ''} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600" />
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {section === 'dependants' && (
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-[#24123B]">Family & Dependant Profiles</span>
-                <button type="button" onClick={() => setDependants([...dependants, { name: '', age: '', bloodGroup: '' }])} className="inline-flex items-center gap-1 text-xs font-semibold text-[#7025C8] hover:underline cursor-pointer">
-                  <Plus className="w-3.5 h-3.5" /> Add Dependant
-                </button>
-              </div>
-              {dependants.length === 0 && <p className="text-xs text-slate-500 mb-2">No dependants registered yet.</p>}
-              <div className="space-y-2">
-                {dependants.map((d, i) => (
-                  <div key={i} className="grid grid-cols-3 gap-2">
-                    <input placeholder="Dependant Name" value={d.name} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], name: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                    <input placeholder="Age" value={d.age} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], age: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-                    <input placeholder="Blood Group" value={d.bloodGroup || ''} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], bloodGroup: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Primary Phone</label>
+                    <input type="tel" value={phoneProfile} onChange={(e) => setPhoneProfile(e.target.value)} placeholder="+234 800 000 0000" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Blood Group (Voluntary)</label>
+                    <select value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                      <option value="">Not Disclosed</option>
+                      {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => <option key={bg} value={bg}>{bg}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Account Role</label>
+                    <input disabled value={user?.role || 'PATIENT'} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-[#7025C8]" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Allergies</label>
+                    <input type="text" value={allergies} onChange={(e) => setAllergies(e.target.value)} placeholder="e.g. Penicillin, Latex" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Medical Conditions</label>
+                    <input type="text" value={chronicConditions} onChange={(e) => setChronicConditions(e.target.value)} placeholder="e.g. Asthma, Hypertension" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                  </div>
+                </div>
+              </>
+            )}
 
-          <button type="submit" className="rounded-xl bg-[#7025C8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#5c1da8] cursor-pointer">
-            Save Changes
-          </button>
-        </form>
+            {section === 'contacts' && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[#24123B]">Emergency Next-of-Kin Contacts</span>
+                  <button type="button" onClick={() => setContacts([...contacts, { name: '', relationship: 'Next of Kin', phone: '' }])} className="inline-flex items-center gap-1 text-xs font-semibold text-[#7025C8] hover:underline cursor-pointer">
+                    <UserPlus className="w-3.5 h-3.5" /> Add Contact
+                  </button>
+                </div>
+                {contacts.length === 0 && <p className="text-xs text-slate-500 mb-2">No emergency contacts added yet.</p>}
+                <div className="space-y-2">
+                  {contacts.map((c, i) => (
+                    <div key={i} className="grid grid-cols-3 gap-2">
+                      <input placeholder="Full Name" value={c.name} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], name: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                      <input placeholder="Relationship" value={c.relationship} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], relationship: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                      <input placeholder="Phone" value={c.phone} onChange={(e) => { const copy = [...contacts]; copy[i] = { ...copy[i], phone: e.target.value }; setContacts(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {section === 'dependants' && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-[#24123B]">Family & Dependant Profiles</span>
+                  <button type="button" onClick={() => setDependants([...dependants, { name: '', age: '', bloodGroup: '' }])} className="inline-flex items-center gap-1 text-xs font-semibold text-[#7025C8] hover:underline cursor-pointer">
+                    <Plus className="w-3.5 h-3.5" /> Add Dependant
+                  </button>
+                </div>
+                {dependants.length === 0 && <p className="text-xs text-slate-500 mb-2">No dependants registered yet.</p>}
+                <div className="space-y-2">
+                  {dependants.map((d, i) => (
+                    <div key={i} className="grid grid-cols-3 gap-2">
+                      <input placeholder="Dependant Name" value={d.name} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], name: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                      <input placeholder="Age" value={d.age} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], age: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                      <input placeholder="Blood Group" value={d.bloodGroup || ''} onChange={(e) => { const copy = [...dependants]; copy[i] = { ...copy[i], bloodGroup: e.target.value }; setDependants(copy); }} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button type="submit" className="rounded-xl bg-[#7025C8] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#5c1da8] cursor-pointer">
+              Save Changes
+            </button>
+          </form>
+
+          {section === 'profile' && <RapidIDCard />}
+          {section === 'dependants' && <FamilyCirclePanel />}
+        </div>
       )}
 
       {section === 'history' && (
@@ -1245,36 +1255,39 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({ pathname, onNaviga
             </div>
           )}
         </div>
-      )}
+        )}
 
       {section === 'payments' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-base font-bold text-[#24123B]">Payments & Coverage Receipts</h2>
-              <p className="text-slate-500 mt-0.5">Emergency care is always dispatched first; settlement occurs post-service or under retainer coverage.</p>
+        <div className="space-y-6">
+          <RapidCareMembershipPanel />
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-[#24123B]">Payments & Coverage Receipts</h2>
+                <p className="text-slate-500 mt-0.5">Emergency care is always dispatched first; settlement occurs post-service or under retainer coverage.</p>
+              </div>
             </div>
+            {filteredHistory.length === 0 ? (
+              <p className="text-slate-500">No completed or active emergency billing records yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filteredHistory.map((h) => (
+                  <div key={h.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono font-bold text-[#7025C8]">{h.referenceCode} · {h.category}</p>
+                      <p className="text-slate-500">{h.addressText}</p>
+                    </div>
+                    <div className="text-right">
+                      <span className="inline-block px-2.5 py-1 rounded-lg bg-[#F4F0FA] text-[#24123B] font-bold">
+                        {h.paymentCoverage?.replace(/_/g, ' ') || 'POST SERVICE'}
+                      </span>
+                      <p className="text-[11px] text-slate-500 mt-1">{h.status.replace(/_/g, ' ')}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          {filteredHistory.length === 0 ? (
-            <p className="text-slate-500">No completed or active emergency billing records yet.</p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {filteredHistory.map((h) => (
-                <div key={h.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-mono font-bold text-[#7025C8]">{h.referenceCode} · {h.category}</p>
-                    <p className="text-slate-500">{h.addressText}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-block px-2.5 py-1 rounded-lg bg-[#F4F0FA] text-[#24123B] font-bold">
-                      {h.paymentCoverage?.replace(/_/g, ' ') || 'POST SERVICE'}
-                    </span>
-                    <p className="text-[11px] text-slate-500 mt-1">{h.status.replace(/_/g, ' ')}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -1300,26 +1313,30 @@ export const PatientPortal: React.FC<PatientPortalProps> = ({ pathname, onNaviga
       )}
 
       {section === 'support' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#24123B]">24/7 Emergency Operations Support</h2>
-            <p className="text-slate-600 leading-relaxed">
-              Every emergency dispatch request goes straight to our live Nigeria Command Centre. Emergency ambulance requests are never blocked by registration, subscription, or payment gates.
-            </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <a href="tel:112" className="rounded-xl bg-[#E53935] px-4 py-2.5 font-bold text-white inline-flex items-center gap-1.5">
-                <PhoneCall className="w-3.5 h-3.5" /> Call Nigeria 112
-              </a>
-              <button type="button" onClick={() => onNavigate('/patient/emergencies/request')} className="rounded-xl bg-[#7025C8] px-4 py-2.5 font-bold text-white cursor-pointer">
-                Request Ambulance SOS
-              </button>
+        <div className="space-y-6">
+          <RapidAssistWidget onNavigateSos={() => onNavigate('/patient/emergencies/request')} />
+          <LowNetworkChannelsPanel />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <h2 className="text-base font-bold text-[#24123B]">24/7 Emergency Operations Support</h2>
+              <p className="text-slate-600 leading-relaxed">
+                Every emergency dispatch request goes straight to our live Nigeria Command Centre. Emergency ambulance requests are never blocked by registration, subscription, or payment gates.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <a href="tel:112" className="rounded-xl bg-[#E53935] px-4 py-2.5 font-bold text-white inline-flex items-center gap-1.5">
+                  <PhoneCall className="w-3.5 h-3.5" /> Call Nigeria 112
+                </a>
+                <button type="button" onClick={() => onNavigate('/patient/emergencies/request')} className="rounded-xl bg-[#7025C8] px-4 py-2.5 font-bold text-white cursor-pointer">
+                  Request Ambulance SOS
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-2.5">
-            <h3 className="text-sm font-bold text-[#24123B]">Patient Safety & Privacy</h3>
-            <p className="text-slate-600">• Only you and assigned emergency clinicians can view your tracking link or medical notes.</p>
-            <p className="text-slate-600">• Medical disclosures (blood group, allergies, chronic conditions) are encrypted and NDPA 2023 protected.</p>
-            <p className="text-slate-600">• Hospital availability is updated directly by verified hospital ER teams.</p>
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-2.5">
+              <h3 className="text-sm font-bold text-[#24123B]">Patient Safety & Privacy</h3>
+              <p className="text-slate-600">• Only you and assigned emergency clinicians can view your tracking link or medical notes.</p>
+              <p className="text-slate-600">• Medical disclosures (blood group, allergies, chronic conditions) are encrypted and NDPA 2023 protected.</p>
+              <p className="text-slate-600">• Hospital availability is updated directly by verified hospital ER teams.</p>
+            </div>
           </div>
         </div>
       )}

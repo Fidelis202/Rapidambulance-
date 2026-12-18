@@ -23,6 +23,10 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { RapidIDScanner } from './ecosystem/RapidIDScanner.tsx';
+import { PatientHandoverPanel } from './ecosystem/PatientHandoverPanel.tsx';
+import { DriverTrackingPanel } from './tracking/DriverTrackingPanel.tsx';
+import { GpsDeviceRegistryPanel } from './tracking/GpsDeviceRegistryPanel.tsx';
 import {
   formatNgn,
   type AmbulanceRecord,
@@ -491,28 +495,33 @@ export const ProviderPortal: React.FC<ProviderPortalProps> = ({ pathname, onNavi
             )}
 
             {section === 'assignments' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-                <h2 className="text-base font-bold text-[#24123B]">Organisation Dispatch Assignments ({filteredAssignments.length})</h2>
-                {filteredAssignments.length === 0 ? (
-                  <p className="text-xs text-slate-500">No matching assignments queued for your organisation.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {filteredAssignments.map((a) => (
-                      <div key={a.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-                        <div className="text-xs">
-                          <p className="font-bold text-[#24123B]">{a.emergency?.referenceCode} · {a.emergency?.category} ({a.emergency?.priority})</p>
-                          <p className="text-slate-600 mt-0.5">{a.emergency?.addressText}</p>
-                          <p className="text-[11px] text-slate-500 mt-1 tabular-nums">Score: {a.matchScore}% · Assignment: {a.status} · Stage: {a.emergency?.status.replace(/_/g, ' ')}</p>
+              <div className="space-y-5">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                  <h2 className="text-base font-bold text-[#24123B]">Organisation Dispatch Assignments ({filteredAssignments.length})</h2>
+                  {filteredAssignments.length === 0 ? (
+                    <p className="text-xs text-slate-500">No matching assignments queued for your organisation.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {filteredAssignments.map((a) => (
+                        <div key={a.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                          <div className="text-xs">
+                            <p className="font-bold text-[#24123B]">{a.emergency?.referenceCode} · {a.emergency?.category} ({a.emergency?.priority})</p>
+                            <p className="text-slate-600 mt-0.5">{a.emergency?.addressText}</p>
+                            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">Score: {a.matchScore}% · Assignment: {a.status} · Stage: {a.emergency?.status.replace(/_/g, ' ')}</p>
+                          </div>
+                          {renderAssignmentButtons(a)}
                         </div>
-                        {renderAssignmentButtons(a)}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <RapidIDScanner />
+                <PatientHandoverPanel mode="crew" />
               </div>
             )}
 
             {(section === 'fleet' || section === 'availability') && (
+              <div>
               <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#24123B]">
@@ -591,6 +600,16 @@ export const ProviderPortal: React.FC<ProviderPortalProps> = ({ pathname, onNavi
                     </tbody>
                   </table>
                 </div>
+              </div>
+              {section === 'availability' && (
+                <div className="space-y-5 mt-5">
+                  <DriverTrackingPanel ambulances={filteredAmbulances} onLocationSent={loadData} />
+                  <GpsDeviceRegistryPanel
+                    ambulances={filteredAmbulances}
+                    canManageDevices={canManageAmbulances}
+                  />
+                </div>
+              )}
               </div>
             )}
 

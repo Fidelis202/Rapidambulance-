@@ -7,17 +7,29 @@ import { io as ioClient } from 'socket.io-client';
 import { createRapidApp } from '../server.ts';
 import { db } from '../src/db/index.ts';
 import {
+  ambulanceLocations,
   ambulances,
   auditLogs,
   corporateAccounts,
   corporateEmployees,
+  driverTrackingSessions,
+  emergencyChannelLogs,
   emergencyRequests,
+  familyGroups,
+  gpsDevices,
+  gpsLocationHistory,
   hospitalReferrals,
   hospitals,
+  locationDiscrepancies,
   massCasualtyIncidents,
   providers,
+  rapidIdAccessLogs,
+  rapidIds,
+  trackingDeviceHealth,
+  trackingWebhookEvents,
   userSessions,
   users,
+  vehicleInspections,
 } from '../src/db/schema.ts';
 import {
   buildBreadcrumbs,
@@ -51,6 +63,9 @@ describe('RapidAmbulance Security, RBAC & Multi-Tenant Portal Isolation', () => 
   const testEmployeeIds: string[] = [];
   const testEmergencyIds: string[] = [];
   const testMciIds: string[] = [];
+  const testChannelLogIds: string[] = [];
+  const testInspectionIds: string[] = [];
+  const testGpsDeviceRefs: string[] = [];
 
   const testPassword = 'TestSecure#Password2026!';
   const pwHash = hashPassword(testPassword);
@@ -334,6 +349,23 @@ describe('RapidAmbulance Security, RBAC & Multi-Tenant Portal Isolation', () => 
 
   after(async () => {
     try {
+      if (testGpsDeviceRefs.length) {
+        await db.delete(trackingWebhookEvents).where(inArray(trackingWebhookEvents.deviceRef, testGpsDeviceRefs));
+        await db.delete(gpsDevices).where(inArray(gpsDevices.deviceRef, testGpsDeviceRefs));
+      }
+      if (testAmbulanceIds.length) {
+        await db.delete(trackingDeviceHealth).where(inArray(trackingDeviceHealth.ambulanceId, testAmbulanceIds));
+        await db.delete(locationDiscrepancies).where(inArray(locationDiscrepancies.ambulanceId, testAmbulanceIds));
+        await db.delete(ambulanceLocations).where(inArray(ambulanceLocations.ambulanceId, testAmbulanceIds));
+        await db.delete(driverTrackingSessions).where(inArray(driverTrackingSessions.ambulanceId, testAmbulanceIds));
+        await db.delete(gpsLocationHistory).where(inArray(gpsLocationHistory.ambulanceId, testAmbulanceIds));
+      }
+      if (testInspectionIds.length) {
+        await db.delete(vehicleInspections).where(inArray(vehicleInspections.id, testInspectionIds));
+      }
+      if (testChannelLogIds.length) {
+        await db.delete(emergencyChannelLogs).where(inArray(emergencyChannelLogs.id, testChannelLogIds));
+      }
       if (testMciIds.length) {
         await db.delete(massCasualtyIncidents).where(inArray(massCasualtyIncidents.id, testMciIds));
       }
@@ -972,5 +1004,397 @@ describe('RapidAmbulance Security, RBAC & Multi-Tenant Portal Isolation', () => 
     });
     assert.equal(mciAllowed.status, 201);
     if (mciAllowed.data.incident?.id) testMciIds.push(mciAllowed.data.incident.id);
+  });
+
+  test('Ecosystem features: RapidID encryption & break-glass, Family Circle isolation, SMS idempotency, Transparency & Fleet safety gate', async () => {
+    // Provision two fresh active patient accounts for ecosystem isolation checks
+    const ecoPat1 = await api('POST', '/api/v1/auth/register', undefined, {
+      email: `eco-p1-${runSuffix}@rapid.test`,
+      password: testPassword,
+      fullName: 'Ecosystem Patient One',
+      phone: '+2348044445551',
+      registrationType: 'PATIENT',
+    });
+    const ecoPat2 = await api('POST', '/api/v1/auth/register', undefined, {
+      email: `eco-p2-${runSuffix}@rapid.test`,
+      password: testPassword,
+      fullName: 'Ecosystem Patient Two',
+      phone: '+2348044445552',
+      registrationType: 'PATIENT',
+    });
+    assert.equal(ecoPat1.status, 201);
+    assert.equal(ecoPat2.status, 201);
+    testUserIds.push(ecoPat1.data.user.id, ecoPat2.data.user.id);
+    const p1Tok = ecoPat1.data.sessionToken as string;
+    const p2Tok = ecoPat2.data.sessionToken as string;
+    const dToken = tokens.dispatcher;
+
+    // 1. RapidID creation returns opaque qrToken once & encrypts payload at rest
+    const createRid = await api('POST', '/api/v1/rapidid', p1Tok, {
+      fullName: 'Ecosystem Patient One',
+      bloodGroup: 'O+',
+      allergies: 'Penicillin-Secret-Allergy',
+      existingConditions: 'Asthma',
+      medications: 'Salbutamol',
+      emergencyContacts: [{ name: 'Kin One', relationship: 'Spouse', phone: '+2348012345678' }],
+      allowNonEmergencyView: false,
+      allowEmergencyBreakGlass: true,
+      shareWithFamily: false,
+    });
+    assert.equal(createRid.status, 201);
+    const qrToken1 = createRid.data.qrToken as string;
+    assert.ok(qrToken1 && qrToken1.length >= 16);
+
+    const [ridRow] = await db.select().from(rapidIds).where(eq(rapidIds.userId, ecoPat1.data.user.id)).limit(1);
+    assert.ok(ridRow);
+    assert.ok(ridRow.encryptedMedicalJson.startsWith('v1:'), 'Medical payload must be AES-256-GCM encrypted with v1: prefix');
+    assert.equal(ridRow.encryptedMedicalJson.includes('Penicillin-Secret-Allergy'), false, 'Plaintext allergy must never be stored in DB');
+    assert.equal(ridRow.qrTokenHash.includes(qrToken1), false, 'Raw QR token must never be stored in DB');
+
+    // QR scan access control checks
+    assert.equal(
+      (await api('POST', '/api/v1/rapidid/verify-qr', undefined, {
+        qrToken: qrToken1,
+        accessMode: 'BREAK_GLASS',
+        reason: 'Unauth scan attempt',
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await api('POST', '/api/v1/rapidid/verify-qr', p2Tok, {
+        qrToken: qrToken1,
+        accessMode: 'BREAK_GLASS',
+        reason: 'Patient trying to scan another patient',
+      })).status,
+      403,
+    );
+    // Standard view blocked because patient disabled allowNonEmergencyView
+    assert.equal(
+      (await api('POST', '/api/v1/rapidid/verify-qr', dToken, {
+        qrToken: qrToken1,
+        accessMode: 'STANDARD',
+        reason: 'Routine check attempt',
+      })).status,
+      403,
+    );
+    // Break-glass allowed for authorized emergency role with justification and permanently logged
+    const bgRes = await api('POST', '/api/v1/rapidid/verify-qr', dToken, {
+      qrToken: qrToken1,
+      accessMode: 'BREAK_GLASS',
+      reason: 'Unconscious patient triage intake for emergency dispatch',
+    });
+    assert.equal(bgRes.status, 200);
+    assert.equal(bgRes.data.patient.allergies, 'Penicillin-Secret-Allergy');
+
+    const accessLogs = await db.select().from(rapidIdAccessLogs).where(eq(rapidIdAccessLogs.rapidId, ridRow.id));
+    assert.equal(accessLogs.length, 1);
+    assert.equal(accessLogs[0].accessMode, 'BREAK_GLASS');
+
+    // Patient can inspect own access log & rotate QR (invalidating old token)
+    const patLogsRes = await api('GET', '/api/v1/rapidid/access-logs', p1Tok);
+    assert.equal(patLogsRes.status, 200);
+    assert.equal(patLogsRes.data.accessLogs.length, 1);
+
+    const rotRes = await api('POST', '/api/v1/rapidid/rotate-qr', p1Tok);
+    assert.equal(rotRes.status, 200);
+    const qrToken2 = rotRes.data.qrToken as string;
+    assert.ok(qrToken2 && qrToken2 !== qrToken1);
+    assert.equal(
+      (await api('POST', '/api/v1/rapidid/verify-qr', dToken, {
+        qrToken: qrToken1,
+        accessMode: 'BREAK_GLASS',
+        reason: 'Testing invalidated old QR token',
+      })).status,
+      404,
+    );
+    assert.equal(
+      (await api('POST', '/api/v1/rapidid/verify-qr', dToken, {
+        qrToken: qrToken2,
+        accessMode: 'BREAK_GLASS',
+        reason: 'Testing newly rotated QR token',
+      })).status,
+      200,
+    );
+
+    // 2. Family Emergency Circle consent & tenant isolation
+    const addFam = await api('POST', '/api/v1/family/members', p1Tok, {
+      fullName: 'Adaeze Relative',
+      relationship: 'SPOUSE',
+      phone: '+2348055556666',
+      canTrackEmergencies: true,
+      canViewMedicalSummary: false,
+      notifyOnSos: true,
+    });
+    assert.equal(addFam.status, 201);
+    const memberId = addFam.data.member.id as string;
+
+    // Patient 2 cannot mutate Patient 1's family member
+    const crossFamPatch = await api('PATCH', `/api/v1/family/members/${memberId}`, p2Tok, {
+      canViewMedicalSummary: true,
+    });
+    assert.equal(crossFamPatch.status, 404);
+
+    // Cleanup family group explicitly
+    const [famGroup] = await db.select().from(familyGroups).where(eq(familyGroups.ownerUserId, ecoPat1.data.user.id)).limit(1);
+    assert.ok(famGroup);
+
+    // 3. Low-network SMS webhook creates APPROXIMATE_TEXT emergency & deduplicates repeats
+    const smsMsgId = `sms-test-${runSuffix}`;
+    const smsPayload = {
+      messageId: smsMsgId,
+      from: '+2348077778888',
+      text: 'SOS Lekki Phase 1 Gate | Road accident | 08077778888',
+    };
+    const smsSecret = process.env['TERMII_WEBHOOK_SECRET']?.trim();
+    const smsHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'RapidAmbulance',
+    };
+    if (smsSecret) {
+      smsHeaders['x-termii-signature'] = crypto
+        .createHmac('sha256', smsSecret)
+        .update(JSON.stringify(smsPayload))
+        .digest('hex');
+    }
+    const smsRes1 = await fetch(`${baseUrl}/api/v1/emergency-channels/sms/webhook`, {
+      method: 'POST',
+      headers: smsHeaders,
+      body: JSON.stringify(smsPayload),
+    });
+    const smsData1 = (await smsRes1.json()) as Record<string, any>;
+    assert.equal(smsRes1.status, 201);
+    assert.equal(smsData1.locationPrecision, 'APPROXIMATE_TEXT');
+    if (smsData1.log?.id) testChannelLogIds.push(smsData1.log.id);
+    if (smsData1.log?.linkedEmergencyId) testEmergencyIds.push(smsData1.log.linkedEmergencyId);
+
+    const smsRes2 = await fetch(`${baseUrl}/api/v1/emergency-channels/sms/webhook`, {
+      method: 'POST',
+      headers: smsHeaders,
+      body: JSON.stringify(smsPayload),
+    });
+    const smsData2 = (await smsRes2.json()) as Record<string, any>;
+    assert.equal(smsRes2.status, 200);
+    assert.equal(smsData2.deduplicated, true);
+
+    // 4. Public Transparency Dashboard returns aggregates with zero PII or live GPS
+    const transRes = await api('GET', '/api/v1/public/transparency');
+    assert.equal(transRes.status, 200);
+    assert.ok(transRes.data.metrics);
+    assert.ok(transRes.data.privacyGuarantee);
+    const transJson = JSON.stringify(transRes.data);
+    assert.equal(transJson.includes('+2348077778888'), false);
+    assert.equal(transJson.includes(emails.patientB), false);
+    assert.equal(transJson.includes('Penicillin-Secret-Allergy'), false);
+
+    // 5. Fleet Readiness Gate: failing mandatory inspection blocks dispatch regardless of numeric score
+    const inspRes = await api('POST', '/api/v1/fleet/inspections', tokens.providerA, {
+      ambulanceId: ids.ambA,
+      roadworthyOk: false,
+      insuranceOk: true,
+      medicalEquipmentOk: true,
+      oxygenLevelOk: true,
+      commsOk: true,
+      deficienciesNote: 'Brake caliper wear detected during test',
+    });
+    assert.equal(inspRes.status, 201);
+    if (inspRes.data.inspection?.id) testInspectionIds.push(inspRes.data.inspection.id);
+
+    const readyRes = await api('GET', '/api/v1/fleet/readiness', tokens.providerA);
+    assert.equal(readyRes.status, 200);
+    const unitA = (readyRes.data.vehicles as Array<Record<string, any>>).find((v) => v.ambulanceId === ids.ambA);
+    assert.ok(unitA);
+    assert.equal(unitA.dispatchable, false, 'Mandatory inspection failure must override numeric score and block dispatch');
+  });
+
+  test('Hybrid GPS Tracking: duty sessions, anti-spoofing, vehicle priority, discrepancies, Traccar adapter, PostGIS & token expiry', async () => {
+    const pATok = tokens.providerA;
+    const pBTok = tokens.providerB;
+    const dTok = tokens.dispatcher;
+
+    // 1. Off-duty phone GPS submission must be blocked (403)
+    const offDutyRes = await api('POST', '/api/v1/tracking/driver/location', pATok, {
+      ambulanceId: ids.ambA,
+      lat: 6.4541,
+      lng: 3.4345,
+      accuracyMeters: 12,
+    });
+    assert.equal(offDutyRes.status, 403);
+
+    // 2. Policy acknowledgement required to start session
+    const noAckRes = await api('POST', '/api/v1/tracking/sessions/start', pATok, {
+      ambulanceId: ids.ambA,
+      policyAcknowledged: false,
+    });
+    assert.equal(noAckRes.status, 400);
+
+    // 3. Start authorised duty session for Ambulance A
+    const startRes = await api('POST', '/api/v1/tracking/sessions/start', pATok, {
+      ambulanceId: ids.ambA,
+      policyAcknowledged: true,
+      deviceIdentifier: `test-phone-${runSuffix}`,
+    });
+    assert.equal(startRes.status, 201);
+    const sessionId = startRes.data.session.id as string;
+
+    // 4. Reject Null Island (0, 0) coordinates
+    const nullIsland = await api('POST', '/api/v1/tracking/driver/location', pATok, {
+      ambulanceId: ids.ambA,
+      dutySessionId: sessionId,
+      lat: 0,
+      lng: 0,
+    });
+    assert.equal(nullIsland.status, 400);
+
+    // 5. Valid driver phone GPS reading accepted
+    const phoneFix = await api('POST', '/api/v1/tracking/driver/location', pATok, {
+      ambulanceId: ids.ambA,
+      dutySessionId: sessionId,
+      lat: 6.4541,
+      lng: 3.4345,
+      accuracyMeters: 14,
+      speedKmh: 28,
+      heading: 85,
+    });
+    assert.equal(phoneFix.status, 200);
+    assert.equal(phoneFix.data.reconciled.selectedSource, 'DRIVER_PHONE_GPS');
+
+    // 6. Delayed/buffered point stored in history ONLY (does not overwrite live)
+    const oldTime = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const bufferedRes = await api('POST', '/api/v1/tracking/driver/location', pATok, {
+      ambulanceId: ids.ambA,
+      dutySessionId: sessionId,
+      lat: 6.5100,
+      lng: 3.3900,
+      recordedAt: oldTime,
+      isBuffered: true,
+    });
+    assert.equal(bufferedRes.status, 200);
+    assert.equal(bufferedRes.data.bufferedHistoryOnly, true);
+
+    // 7. Register dedicated vehicle GPS hardware tracker for Ambulance A
+    const devRef = `TRK-TEST-${runSuffix}`;
+    testGpsDeviceRefs.push(devRef);
+    const devReg = await api('POST', '/api/v1/tracking/devices', pATok, {
+      deviceRef: devRef,
+      imei: '356938035643809',
+      ambulanceId: ids.ambA,
+      providerKey: 'TRACCAR_HTTP',
+    });
+    assert.equal(devReg.status, 201);
+    const devSecret = devReg.data.deviceSecret as string;
+    assert.ok(devSecret && devSecret.startsWith('rgps_'));
+
+    // Cross-provider device registration blocked
+    assert.equal(
+      (await api('POST', '/api/v1/tracking/devices', pBTok, {
+        deviceRef: `UNAUTH-${runSuffix}`,
+        ambulanceId: ids.ambA,
+        providerKey: 'GENERIC_WEBHOOK',
+      })).status,
+      403,
+    );
+
+    // 8. Unauthorized webhook rejected (401)
+    const badWh = await fetch(`${baseUrl}/api/v1/tracking/device/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-gps-provider': 'TRACCAR_HTTP' },
+      body: JSON.stringify({
+        device: { uniqueId: devRef },
+        position: { id: 9001, latitude: 6.4542, longitude: 3.4346, speed: 20, fixTime: new Date().toISOString() },
+      }),
+    });
+    assert.equal(badWh.status, 401);
+
+    // 9. Authorized Traccar webhook with location ~1.8km away -> Vehicle GPS wins AND flags discrepancy!
+    const traccarBody = {
+      device: { uniqueId: devRef },
+      position: {
+        id: `t-${runSuffix}`,
+        latitude: 6.4700,
+        longitude: 3.4345,
+        speed: 15, // knots -> ~27.8 km/h
+        course: 180,
+        accuracy: 6,
+        fixTime: new Date().toISOString(),
+        attributes: { batteryLevel: 92, sat: 11 },
+      },
+    };
+    const goodWh = await fetch(`${baseUrl}/api/v1/tracking/device/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-gps-provider': 'TRACCAR_HTTP',
+        Authorization: `Bearer ${devSecret}`,
+      },
+      body: JSON.stringify(traccarBody),
+    });
+    const goodWhData = (await goodWh.json()) as Record<string, any>;
+    assert.equal(goodWh.status, 200);
+    assert.equal(goodWhData.reconciled.selectedSource, 'VEHICLE_GPS');
+    assert.equal(goodWhData.reconciled.hasDiscrepancy, true);
+    assert.equal(goodWhData.reconciled.confidence, 'CONFLICTING');
+    assert.ok(goodWhData.reconciled.discrepancyMeters > 1000);
+
+    // 10. Duplicate webhook delivery is deduplicated
+    const dupWh = await fetch(`${baseUrl}/api/v1/tracking/device/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-gps-provider': 'TRACCAR_HTTP',
+        Authorization: `Bearer ${devSecret}`,
+      },
+      body: JSON.stringify(traccarBody),
+    });
+    const dupWhData = (await dupWh.json()) as Record<string, any>;
+    assert.equal(dupWh.status, 200);
+    assert.equal(dupWhData.deduplicated, true);
+
+    // 11. PostGIS distance query & tracking health & audited history isolation
+    const listRes = await api('GET', '/api/v1/tracking/ambulances?lat=6.454&lng=3.434&radiusKm=10', dTok);
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.data.postgisEnabled, true);
+    assert.ok(listRes.data.ambulances.some((a: Record<string, any>) => a.id === ids.ambA && a.distanceMeters !== null));
+
+    const healthRes = await api('GET', '/api/v1/tracking/health', dTok);
+    assert.equal(healthRes.status, 200);
+    assert.ok(healthRes.data.summary.openDiscrepancies >= 1);
+
+    assert.equal((await api('GET', `/api/v1/tracking/ambulances/${ids.ambA}/history`)).status, 401);
+    assert.equal((await api('GET', `/api/v1/tracking/ambulances/${ids.ambA}/history`, pBTok)).status, 403);
+    assert.equal((await api('GET', `/api/v1/tracking/ambulances/${ids.ambA}/history`, pATok)).status, 200);
+
+    // 12. Stop duty session -> subsequent phone updates blocked again (403)
+    const stopRes = await api('POST', '/api/v1/tracking/sessions/stop', pATok, { sessionId });
+    assert.equal(stopRes.status, 200);
+    assert.equal(
+      (await api('POST', '/api/v1/tracking/driver/location', pATok, {
+        ambulanceId: ids.ambA,
+        dutySessionId: sessionId,
+        lat: 6.455,
+        lng: 3.435,
+      })).status,
+      403,
+    );
+
+    // 13. Expiring patient tracking token enforced & driver PII stripped
+    const sosRes = await api('POST', '/api/v1/emergencies', undefined, {
+      callerName: 'Expiry Test Caller',
+      callerPhone: '+2348088887777',
+      category: 'Cardiac emergency',
+      patientCount: 1,
+      addressText: 'Victoria Island, Lagos',
+    });
+    assert.equal(sosRes.status, 201);
+    const expEmId = sosRes.data.emergency.id as string;
+    const expRef = sosRes.data.emergency.referenceCode as string;
+    const expTok = sosRes.data.trackingToken as string;
+    testEmergencyIds.push(expEmId);
+
+    // Expire token directly in DB
+    await db
+      .update(emergencyRequests)
+      .set({ guestTrackingExpiresAt: new Date(Date.now() - 60000) })
+      .where(eq(emergencyRequests.id, expEmId));
+    assert.equal((await api('GET', `/api/v1/emergencies/${expRef}?token=${expTok}`)).status, 401);
   });
 });

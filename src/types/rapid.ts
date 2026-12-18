@@ -158,6 +158,21 @@ export interface AmbulanceRecord {
   gpsAgeMinutes?: number;
   isGpsStale?: boolean;
   readinessAlerts?: string[];
+  locationConfidence?: string;
+  currentAccuracyMeters?: number;
+  currentSpeedKmh?: number;
+  lastVehicleGpsAt?: string | null;
+  lastPhoneGpsAt?: string | null;
+  trackingDiscrepancyActive?: boolean;
+  activeDriverId?: string | null;
+  activeDutySessionId?: string | null;
+  discrepancyMeters?: number | null;
+  recommendedIntervalSec?: number;
+  selectedSource?: string;
+  driverName?: string | null;
+  currentAssignmentRef?: string | null;
+  destinationName?: string | null;
+  etaMinutes?: number | null;
 }
 
 export interface HospitalRecord {

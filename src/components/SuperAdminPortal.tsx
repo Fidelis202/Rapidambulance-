@@ -39,6 +39,8 @@ import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { ALL_PERMISSIONS, ALL_ROLES, type RoleKey } from '../lib/rbac.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { PartnerAndRescuePanel } from './ecosystem/PartnerAndRescuePanel.tsx';
+import { InsuranceHmoPanel } from './ecosystem/InsuranceHmoPanel.tsx';
 import { formatNgn, type AmbulanceRecord, type EmergencyRequest, type HospitalRecord, type ProviderRecord } from '../types/rapid.ts';
 
 interface LedgerItem {
@@ -716,37 +718,40 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({ pathname, on
         )}
 
         {(section === 'providers' || section === 'compliance') && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-              <h2 className="text-base font-bold text-[#24123B]">Third-Party Ambulance Provider Verification Queue</h2>
-              {providers.map((p) => (
-                <div key={p.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-sm text-[#24123B]">{p.businessName}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">CAC: {p.cacNumber || 'Pending'} · Licence: {p.licenceRef || 'Pending'} · {p.territory}</p>
-                    <p className="text-xs mt-1">
-                      Status: <span className={`font-bold ${p.verificationStatus === 'APPROVED' ? 'text-[#168A50]' : p.verificationStatus === 'SUSPENDED' ? 'text-[#E53935]' : 'text-[#F0A51B]'}`}>{p.verificationStatus}</span>
-                    </p>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                <h2 className="text-base font-bold text-[#24123B]">Third-Party Ambulance Provider Verification Queue</h2>
+                {providers.map((p) => (
+                  <div key={p.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-sm text-[#24123B]">{p.businessName}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">CAC: {p.cacNumber || 'Pending'} · Licence: {p.licenceRef || 'Pending'} · {p.territory}</p>
+                      <p className="text-xs mt-1">
+                        Status: <span className={`font-bold ${p.verificationStatus === 'APPROVED' ? 'text-[#168A50]' : p.verificationStatus === 'SUSPENDED' ? 'text-[#E53935]' : 'text-[#F0A51B]'}`}>{p.verificationStatus}</span>
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => handleVerifyProvider(p.id, 'APPROVED')} className="rounded-lg bg-[#168A50] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Approve</button>
+                      <button type="button" onClick={() => handleVerifyProvider(p.id, 'REJECTED')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer">Reject</button>
+                      <button type="button" onClick={() => handleVerifyProvider(p.id, 'SUSPENDED')} className="rounded-lg bg-[#E53935] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Suspend</button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => handleVerifyProvider(p.id, 'APPROVED')} className="rounded-lg bg-[#168A50] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Approve</button>
-                    <button type="button" onClick={() => handleVerifyProvider(p.id, 'REJECTED')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer">Reject</button>
-                    <button type="button" onClick={() => handleVerifyProvider(p.id, 'SUSPENDED')} className="rounded-lg bg-[#E53935] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">Suspend</button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
 
-            <div className="lg:col-span-4 rounded-2xl bg-[#F4F0FA] border border-[#7025C8]/20 p-5 space-y-3 h-fit">
-              <div className="flex items-center gap-2 text-[#7025C8] font-bold text-sm"><Lock className="w-4 h-4" /> NDPA 2023 Compliance Controls</div>
-              <p className="text-xs text-slate-700 leading-relaxed">
-                Approving a partner organisation activates its linked accounts immediately while preserving strict multi-tenant boundary separation.
-              </p>
-              <div className="rounded-xl bg-white p-3 text-xs text-slate-600 space-y-1.5 border border-purple-100">
-                <div className="flex items-center gap-1.5 font-semibold text-[#24123B]"><CheckCircle2 className="w-3.5 h-3.5 text-[#168A50]" /> Unblocked Guest SOS</div>
-                <p>Emergency triage never blocks callers behind registration or payment gates.</p>
+              <div className="lg:col-span-4 rounded-2xl bg-[#F4F0FA] border border-[#7025C8]/20 p-5 space-y-3 h-fit">
+                <div className="flex items-center gap-2 text-[#7025C8] font-bold text-sm"><Lock className="w-4 h-4" /> NDPA 2023 Compliance Controls</div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  Approving a partner organisation activates its linked accounts immediately while preserving strict multi-tenant boundary separation.
+                </p>
+                <div className="rounded-xl bg-white p-3 text-xs text-slate-600 space-y-1.5 border border-purple-100">
+                  <div className="flex items-center gap-1.5 font-semibold text-[#24123B]"><CheckCircle2 className="w-3.5 h-3.5 text-[#168A50]" /> Unblocked Guest SOS</div>
+                  <p>Emergency triage never blocks callers behind registration or payment gates.</p>
+                </div>
               </div>
             </div>
+            <PartnerAndRescuePanel isAdmin />
           </div>
         )}
 
@@ -792,57 +797,60 @@ export const SuperAdminPortal: React.FC<SuperAdminPortalProps> = ({ pathname, on
         )}
 
         {(section === 'payments' || section === 'settlements' || section === 'subscriptions') && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto">
-              <h2 className="text-base font-bold text-[#24123B]">
-                {section === 'settlements' ? 'Provider & Supplier Settlements' : section === 'subscriptions' ? 'Corporate Subscriptions Ledger' : 'Double-Entry Financial Ledger (Monnify)'}
-              </h2>
-              <table className="w-full mt-4 text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3">Reference</th>
-                    <th className="py-2 pr-3">Category</th>
-                    <th className="py-2 pr-3">Debit / Credit</th>
-                    <th className="py-2 pr-3">Amount</th>
-                    <th className="py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {ledger
-                    .filter((tx) =>
-                      section === 'settlements'
-                        ? tx.category === 'THIRD_PARTY_TRIP' || tx.category === 'PROVIDER_SETTLEMENT'
-                        : section === 'subscriptions'
-                          ? tx.category === 'CORPORATE_SUBSCRIPTION'
-                          : true,
-                    )
-                    .map((tx) => (
-                      <tr key={tx.id}>
-                        <td className="py-3 pr-3 font-mono font-semibold text-[#24123B]">{tx.referenceCode}</td>
-                        <td className="py-3 pr-3"><div className="font-semibold text-slate-800">{tx.category.replace(/_/g, ' ')}</div><div className="text-slate-500">{tx.description}</div></td>
-                        <td className="py-3 pr-3 text-slate-600"><div>DR {tx.debitAccount}</div><div>CR {tx.creditAccount}</div></td>
-                        <td className="py-3 pr-3 font-bold text-[#24123B] tabular-nums">{formatNgn(tx.amountNgn)}</td>
-                        <td className="py-3"><span className={`font-bold ${tx.status === 'VERIFIED' || tx.status === 'SETTLED' ? 'text-[#168A50]' : 'text-[#F0A51B]'}`}>{tx.status}</span></td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto">
+                <h2 className="text-base font-bold text-[#24123B]">
+                  {section === 'settlements' ? 'Provider & Supplier Settlements' : section === 'subscriptions' ? 'Corporate Subscriptions Ledger' : 'Double-Entry Financial Ledger (Monnify)'}
+                </h2>
+                <table className="w-full mt-4 text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-2 pr-3">Reference</th>
+                      <th className="py-2 pr-3">Category</th>
+                      <th className="py-2 pr-3">Debit / Credit</th>
+                      <th className="py-2 pr-3">Amount</th>
+                      <th className="py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ledger
+                      .filter((tx) =>
+                        section === 'settlements'
+                          ? tx.category === 'THIRD_PARTY_TRIP' || tx.category === 'PROVIDER_SETTLEMENT'
+                          : section === 'subscriptions'
+                            ? tx.category === 'CORPORATE_SUBSCRIPTION'
+                            : true,
+                      )
+                      .map((tx) => (
+                        <tr key={tx.id}>
+                          <td className="py-3 pr-3 font-mono font-semibold text-[#24123B]">{tx.referenceCode}</td>
+                          <td className="py-3 pr-3"><div className="font-semibold text-slate-800">{tx.category.replace(/_/g, ' ')}</div><div className="text-slate-500">{tx.description}</div></td>
+                          <td className="py-3 pr-3 text-slate-600"><div>DR {tx.debitAccount}</div><div>CR {tx.creditAccount}</div></td>
+                          <td className="py-3 pr-3 font-bold text-[#24123B] tabular-nums">{formatNgn(tx.amountNgn)}</td>
+                          <td className="py-3"><span className={`font-bold ${tx.status === 'VERIFIED' || tx.status === 'SETTLED' ? 'text-[#168A50]' : 'text-[#F0A51B]'}`}>{tx.status}</span></td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <form onSubmit={handleInitPayment} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs h-fit">
-              <h3 className="text-sm font-bold text-[#24123B]">Initialize Monnify Payment</h3>
-              <p className="text-slate-500">Payments enter PENDING state and verify strictly via server-side HMAC-SHA512 webhook callbacks.</p>
-              <select value={paymentForm.category} onChange={(e) => setPaymentForm({ ...paymentForm, category: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white">
-                <option value="CORPORATE_SUBSCRIPTION">Corporate Subscription</option>
-                <option value="COMPANY_AMBULANCE">Company Ambulance Trip</option>
-                <option value="THIRD_PARTY_TRIP">Third-Party Provider Trip</option>
-                <option value="MEDICAL_LOGISTICS">Medical Logistics Order</option>
-                <option value="PROVIDER_SETTLEMENT">Provider Payout Settlement</option>
-              </select>
-              <input required placeholder="Description" value={paymentForm.description} onChange={(e) => setPaymentForm({ ...paymentForm, description: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
-              <input required type="number" min={1000} placeholder="Amount (NGN)" value={paymentForm.amountNgn} onChange={(e) => setPaymentForm({ ...paymentForm, amountNgn: Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 tabular-nums" />
-              <button type="submit" className="w-full rounded-xl bg-[#7025C8] py-2.5 text-white font-bold cursor-pointer">Create Monnify Reference</button>
-            </form>
+              <form onSubmit={handleInitPayment} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs h-fit">
+                <h3 className="text-sm font-bold text-[#24123B]">Initialize Monnify Payment</h3>
+                <p className="text-slate-500">Payments enter PENDING state and verify strictly via server-side HMAC-SHA512 webhook callbacks.</p>
+                <select value={paymentForm.category} onChange={(e) => setPaymentForm({ ...paymentForm, category: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white">
+                  <option value="CORPORATE_SUBSCRIPTION">Corporate Subscription</option>
+                  <option value="COMPANY_AMBULANCE">Company Ambulance Trip</option>
+                  <option value="THIRD_PARTY_TRIP">Third-Party Provider Trip</option>
+                  <option value="MEDICAL_LOGISTICS">Medical Logistics Order</option>
+                  <option value="PROVIDER_SETTLEMENT">Provider Payout Settlement</option>
+                </select>
+                <input required placeholder="Description" value={paymentForm.description} onChange={(e) => setPaymentForm({ ...paymentForm, description: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+                <input required type="number" min={1000} placeholder="Amount (NGN)" value={paymentForm.amountNgn} onChange={(e) => setPaymentForm({ ...paymentForm, amountNgn: Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 tabular-nums" />
+                <button type="submit" className="w-full rounded-xl bg-[#7025C8] py-2.5 text-white font-bold cursor-pointer">Create Monnify Reference</button>
+              </form>
+            </div>
+            {section === 'subscriptions' && <InsuranceHmoPanel />}
           </div>
         )}
 

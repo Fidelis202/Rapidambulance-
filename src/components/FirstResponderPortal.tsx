@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { RapidIDScanner } from './ecosystem/RapidIDScanner.tsx';
 
 interface ResponderItem {
   id: string;
@@ -202,24 +203,27 @@ export const FirstResponderPortal: React.FC<FirstResponderPortalProps> = ({
         )}
 
         {(section === 'assignments' || section === 'available-requests' || section === 'history' || section === 'notifications') && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-            <h2 className="text-base font-bold text-[#24123B] flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#7025C8]" />
-              {section === 'history' ? 'Completed Response History' : section === 'notifications' ? 'Dispatch Alerts' : `Emergency Stabilization Alerts (${filteredAssignments.length})`}
-            </h2>
-            {filteredAssignments.length === 0 ? (
-              <p className="text-xs text-slate-500">No emergency stabilization alerts assigned to you currently.</p>
-            ) : (
-              filteredAssignments.map((a) => (
-                <div key={a.id} className="rounded-xl border border-slate-200 p-4 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-bold text-[#24123B]">Alert #{a.id.slice(0, 8).toUpperCase()}</p>
-                    <p className="text-slate-600 mt-0.5">{a.notes || 'Pre-ambulance stabilization dispatch'}</p>
+          <div className="space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h2 className="text-base font-bold text-[#24123B] flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#7025C8]" />
+                {section === 'history' ? 'Completed Response History' : section === 'notifications' ? 'Dispatch Alerts' : `Emergency Stabilization Alerts (${filteredAssignments.length})`}
+              </h2>
+              {filteredAssignments.length === 0 ? (
+                <p className="text-xs text-slate-500">No emergency stabilization alerts assigned to you currently.</p>
+              ) : (
+                filteredAssignments.map((a) => (
+                  <div key={a.id} className="rounded-xl border border-slate-200 p-4 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold text-[#24123B]">Alert #{a.id.slice(0, 8).toUpperCase()}</p>
+                      <p className="text-slate-600 mt-0.5">{a.notes || 'Pre-ambulance stabilization dispatch'}</p>
+                    </div>
+                    <span className="font-bold text-[#7025C8]">{a.status}</span>
                   </div>
-                  <span className="font-bold text-[#7025C8]">{a.status}</span>
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
+            {section === 'assignments' && <RapidIDScanner />}
           </div>
         )}
 

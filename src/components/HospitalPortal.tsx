@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { PatientHandoverPanel } from './ecosystem/PatientHandoverPanel.tsx';
 import type { HospitalRecord } from '../types/rapid.ts';
 
 interface ReferralItem {
@@ -360,39 +361,42 @@ export const HospitalPortal: React.FC<HospitalPortalProps> = ({ pathname, onNavi
             )}
 
             {(section === 'active-referrals' || section === 'handover') && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                <h2 className="text-base font-bold text-[#24123B]">
-                  {section === 'handover' ? 'Clinical ER Patient Handover Log' : 'Ambulance Arrivals & ER Handover Log'}
-                </h2>
-                {arrivalReferrals.length === 0 ? (
-                  <p className="text-xs text-slate-500">No accepted ambulances currently inbound to {hospital.name}.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {arrivalReferrals.map((ref) => (
-                      <div key={ref.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div>
-                          <p className="font-bold text-[#24123B]">Referral #{ref.id.slice(0, 8).toUpperCase()} · {ref.status.replace(/_/g, ' ')}</p>
-                          <p className="text-slate-600 mt-0.5">{ref.clinicalNotes}</p>
-                          {ref.handoverSummary && <p className="text-[#168A50] font-medium mt-1">{ref.handoverSummary}</p>}
-                        </div>
-                        {canManageReferrals && (
-                          <div className="flex gap-2">
-                            {ref.status === 'ACCEPTED' && (
-                              <button type="button" onClick={() => handleReferralAction(ref.id, 'ARRIVED')} className="rounded-lg bg-[#7025C8] px-3.5 py-2 font-semibold text-white cursor-pointer">
-                                Confirm Ambulance Arrival
-                              </button>
-                            )}
-                            {ref.status === 'ARRIVED' && (
-                              <button type="button" onClick={() => handleReferralAction(ref.id, 'HANDOVER_COMPLETED')} className="rounded-lg bg-[#24123B] px-3.5 py-2 font-semibold text-white cursor-pointer">
-                                Complete ER Handover
-                              </button>
-                            )}
+              <div className="space-y-5">
+                <PatientHandoverPanel mode="hospital" hospitalId={hospital.id} />
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                  <h2 className="text-base font-bold text-[#24123B]">
+                    {section === 'handover' ? 'Clinical ER Patient Handover Log' : 'Ambulance Arrivals & ER Handover Log'}
+                  </h2>
+                  {arrivalReferrals.length === 0 ? (
+                    <p className="text-xs text-slate-500">No accepted ambulances currently inbound to {hospital.name}.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {arrivalReferrals.map((ref) => (
+                        <div key={ref.id} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                          <div>
+                            <p className="font-bold text-[#24123B]">Referral #{ref.id.slice(0, 8).toUpperCase()} · {ref.status.replace(/_/g, ' ')}</p>
+                            <p className="text-slate-600 mt-0.5">{ref.clinicalNotes}</p>
+                            {ref.handoverSummary && <p className="text-[#168A50] font-medium mt-1">{ref.handoverSummary}</p>}
                           </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                          {canManageReferrals && (
+                            <div className="flex gap-2">
+                              {ref.status === 'ACCEPTED' && (
+                                <button type="button" onClick={() => handleReferralAction(ref.id, 'ARRIVED')} className="rounded-lg bg-[#7025C8] px-3.5 py-2 font-semibold text-white cursor-pointer">
+                                  Confirm Ambulance Arrival
+                                </button>
+                              )}
+                              {ref.status === 'ARRIVED' && (
+                                <button type="button" onClick={() => handleReferralAction(ref.id, 'HANDOVER_COMPLETED')} className="rounded-lg bg-[#24123B] px-3.5 py-2 font-semibold text-white cursor-pointer">
+                                  Complete ER Handover
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

@@ -19,6 +19,7 @@ import {
   firstResponders,
   fleetMaintenanceLogs,
   gpsLocationHistory,
+  hospitalCapacityHistory,
   hospitalReferrals,
   hospitals,
   incidentEvents,
@@ -61,6 +62,8 @@ import {
   evaluateTriageAssessment,
 } from './dispatchEngine.ts';
 import { registerDispatchRoutes } from './dispatchRoutes.ts';
+import { registerEcosystemRoutes } from './ecosystemRoutes.ts';
+import { registerTrackingRoutes } from './trackingRoutes.ts';
 import { seedLagosPilotTerritory } from './pilotSeed.ts';
 import {
   clearSessionCookie,
@@ -561,18 +564,41 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
       }
 
       const emailLower = parsed.data.email.trim().toLowerCase();
-      const [created] = await db
-        .insert(users)
-        .values({
-          uid: `admin_${crypto.randomUUID()}`,
-          email: emailLower,
-          fullName: parsed.data.fullName.trim(),
-          passwordHash: hashPassword(parsed.data.password),
-          role: 'SUPER_ADMIN',
-          accountStatus: 'ACTIVE',
-          verificationStatus: 'VERIFIED',
-        })
-        .returning();
+      const existingByEmail = await db.select().from(users).where(ilike(users.email, emailLower)).limit(1);
+      let created: typeof users.$inferSelect;
+      if (existingByEmail.length > 0) {
+        const [updated] = await db
+          .update(users)
+          .set({
+            fullName: parsed.data.fullName.trim(),
+            passwordHash: hashPassword(parsed.data.password),
+            role: 'SUPER_ADMIN',
+            organisationId: null,
+            organisationType: '',
+            accountStatus: 'ACTIVE',
+            verificationStatus: 'VERIFIED',
+            isActive: true,
+            tokenVersion: (existingByEmail[0].tokenVersion ?? 1) + 1,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, existingByEmail[0].id))
+          .returning();
+        created = updated;
+      } else {
+        const [inserted] = await db
+          .insert(users)
+          .values({
+            uid: `admin_${crypto.randomUUID()}`,
+            email: emailLower,
+            fullName: parsed.data.fullName.trim(),
+            passwordHash: hashPassword(parsed.data.password),
+            role: 'SUPER_ADMIN',
+            accountStatus: 'ACTIVE',
+            verificationStatus: 'VERIFIED',
+          })
+          .returning();
+        created = inserted;
+      }
 
       const { signedToken, expiresAt } = await createUserSession(created, req);
       setSessionCookie(res, signedToken, expiresAt);
@@ -772,6 +798,7 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
           patientUserId: req.dbUser?.id ?? null,
           corporateId,
           guestTrackingToken: trackingToken,
+          guestTrackingExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
           category: parsed.data.category,
           patientCount: parsed.data.patientCount,
           priority,
@@ -884,10 +911,18 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
 
       const emergency = found[0];
       const providedToken = String(req.query.token || req.headers['x-tracking-token'] || '').trim();
+      const tokenExpired =
+        Boolean(emergency.guestTrackingExpiresAt) &&
+        new Date(emergency.guestTrackingExpiresAt!).getTime() < Date.now();
+      const isClosedForGuest = ['CLOSED', 'CANCELLED', 'COMPLETED', 'HANDED_OVER', 'HANDOVER_COMPLETED'].includes(
+        emergency.status,
+      );
       const hasValidGuestToken =
         Boolean(providedToken) &&
         Boolean(emergency.guestTrackingToken) &&
-        providedToken === emergency.guestTrackingToken;
+        providedToken === emergency.guestTrackingToken &&
+        !tokenExpired &&
+        !isClosedForGuest;
 
       const user = req.dbUser;
       const perms = req.effectivePermissions ?? [];
@@ -952,11 +987,34 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
         }
       }
 
+      const isGuestOrPatient = !perms.includes('emergency:read_all') && (!user || req.activeRole === 'PATIENT');
       const { guestTrackingToken: _t, ...safeEmergency } = emergency;
+      const sanitizedAmbulance = ambList[0]
+        ? isGuestOrPatient
+          ? {
+              id: ambList[0].id,
+              unitCode: ambList[0].unitCode,
+              category: ambList[0].category,
+              status: ambList[0].status,
+              lat: ambList[0].lat,
+              lng: ambList[0].lng,
+              heading: ambList[0].heading,
+              gpsUpdatedAt: ambList[0].gpsUpdatedAt,
+              gpsSource: ambList[0].gpsSource,
+              locationConfidence: ambList[0].locationConfidence,
+              currentSpeedKmh: ambList[0].currentSpeedKmh,
+              currentAccuracyMeters: ambList[0].currentAccuracyMeters,
+              providerName,
+            }
+          : { ...ambList[0], providerName }
+        : null;
+      const sanitizedCrew = isGuestOrPatient
+        ? crew.map((c) => ({ roleType: c.roleType, rating: c.rating }))
+        : crew;
       res.json({
         emergency: safeEmergency,
-        ambulance: ambList[0] ? { ...ambList[0], providerName } : null,
-        crew,
+        ambulance: sanitizedAmbulance,
+        crew: sanitizedCrew,
         hospital: hospList[0] ?? null,
         assignments,
         events,
@@ -1226,6 +1284,9 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
             ...(nextStatus === 'ARRIVED_AT_SCENE' && !found[0].arrivedAtSceneAt ? { arrivedAtSceneAt: now } : {}),
             ...(nextStatus === 'HANDOVER_COMPLETED' || nextStatus === 'CLOSED'
               ? { completedAt: found[0].completedAt ?? now }
+              : {}),
+            ...(['CLOSED', 'CANCELLED', 'COMPLETED', 'HANDOVER_COMPLETED'].includes(nextStatus)
+              ? { guestTrackingExpiresAt: now }
               : {}),
             updatedAt: now,
           })
@@ -1966,6 +2027,25 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
           .set({ ...parsed.data, capacityUpdatedAt: new Date() })
           .where(eq(hospitals.id, req.params.id))
           .returning();
+        if (updated) {
+          await db.insert(hospitalCapacityHistory).values({
+            hospitalId: updated.id,
+            reportedByUserId: req.dbUser!.id,
+            reportedByName: req.dbUser!.fullName,
+            receivingStatus: updated.receivingStatus,
+            icuBedsAvailable: updated.icuBedsAvailable,
+            icuStatus: updated.icuStatus,
+            generalBedsAvailable: updated.generalBedsAvailable,
+            generalStatus: updated.generalStatus,
+            maternityBedsAvailable: updated.maternityBedsAvailable,
+            maternityStatus: updated.maternityStatus,
+            neonatalBedsAvailable: updated.neonatalBedsAvailable,
+            neonatalStatus: updated.neonatalStatus,
+            theatreAvailable: updated.theatreAvailable,
+            source: 'HOSPITAL_PORTAL',
+            expiresAt: new Date(Date.now() + 4 * 3600 * 1000),
+          });
+        }
         broadcastEvent('hospital:capacity', updated);
         res.json({ hospital: updated });
       } catch (error) {
@@ -3151,6 +3231,12 @@ export function registerApiRoutes(app: Express, broadcastEvent: BroadcastFn): vo
       }
     },
   );
+
+  // Register Phase 1-5 Advanced Ecosystem Routes
+  registerEcosystemRoutes(app, broadcastEvent);
+
+  // Register Hybrid Vehicle & Driver GPS Tracking Routes
+  registerTrackingRoutes(app, broadcastEvent);
 }
 
 export function getAllowedPortalForUser(role: string): PortalKey {

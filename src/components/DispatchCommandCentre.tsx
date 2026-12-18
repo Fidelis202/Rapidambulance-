@@ -28,6 +28,7 @@ import { DispatchContextualPanel } from './dispatch/DispatchContextualPanel.tsx'
 import { DispatchKPIBar, type DispatchFilterState } from './dispatch/DispatchKPIBar.tsx';
 import { DispatchMassCasualtyPanel, DispatchShiftsPanel } from './dispatch/DispatchShiftsAndMciPanel.tsx';
 import { RapidDispatchMap } from './RapidMap.tsx';
+import { GpsDeviceRegistryPanel } from './tracking/GpsDeviceRegistryPanel.tsx';
 import type {
   AmbulanceRecord,
   DispatchOverviewKpis,
@@ -513,25 +514,32 @@ export const DispatchCommandCentre: React.FC<DispatchCommandCentreProps> = ({
             )}
 
             {activeTab === 'map' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#24123B]">Full Corridor Live Operations Map</h2>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    {activeIncidents.length} active emergencies · {ambulances.length} fleet units · {hospitals.length} hospitals
-                  </span>
+              <div className="space-y-5">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-[#24123B]">Full Corridor Live Operations Map</h2>
+                    <span className="text-xs text-slate-500 tabular-nums">
+                      {activeIncidents.length} active emergencies · {ambulances.length} fleet units · {hospitals.length} hospitals
+                    </span>
+                  </div>
+                  <RapidDispatchMap
+                    emergencies={queue}
+                    ambulances={ambulances}
+                    hospitals={hospitals}
+                    firstResponders={firstResponders}
+                    selectedEmergency={selectedEmergency}
+                    selectedAmbulance={selectedAmbulance}
+                    selectedHospital={selectedHospital}
+                    onSelectEmergency={setSelectedEmergency}
+                    onSelectAmbulance={setSelectedAmbulance}
+                    onSelectHospital={setSelectedHospital}
+                    heightClass="h-[600px]"
+                  />
                 </div>
-                <RapidDispatchMap
-                  emergencies={queue}
+                <GpsDeviceRegistryPanel
                   ambulances={ambulances}
-                  hospitals={hospitals}
-                  firstResponders={firstResponders}
-                  selectedEmergency={selectedEmergency}
-                  selectedAmbulance={selectedAmbulance}
-                  selectedHospital={selectedHospital}
-                  onSelectEmergency={setSelectedEmergency}
-                  onSelectAmbulance={setSelectedAmbulance}
-                  onSelectHospital={setSelectedHospital}
-                  heightClass="h-[600px]"
+                  canManageDevices={canEscalate}
+                  canResolveDiscrepancies={true}
                 />
               </div>
             )}

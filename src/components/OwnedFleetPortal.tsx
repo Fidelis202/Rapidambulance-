@@ -20,6 +20,9 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { FleetReadinessPanel } from './ecosystem/FleetReadinessPanel.tsx';
+import { DriverTrackingPanel } from './tracking/DriverTrackingPanel.tsx';
+import { GpsDeviceRegistryPanel } from './tracking/GpsDeviceRegistryPanel.tsx';
 import { formatNgn, type AmbulanceRecord } from '../types/rapid.ts';
 
 interface CrewItem {
@@ -550,33 +553,46 @@ export const OwnedFleetPortal: React.FC<OwnedFleetPortalProps> = ({ pathname, on
             )}
 
             {(section === 'compliance' || section === 'gps') && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-                <h2 className="text-base font-bold text-[#24123B]">
-                  {section === 'gps' ? 'Company Fleet Live GPS Telemetry' : 'Roadworthiness & Insurance Renewal Schedule'}
-                </h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 text-slate-500">
-                      <tr>
-                        <th className="py-2.5 pr-4">Unit</th>
-                        <th className="py-2.5 pr-4">Plate Number</th>
-                        <th className="py-2.5 pr-4">Coordinates / Base</th>
-                        <th className="py-2.5 pr-4">Roadworthy / Insurance</th>
-                        <th className="py-2.5">GPS Source</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 tabular-nums">
-                      {filteredAmbulances.map((a) => (
-                        <tr key={a.id}>
-                          <td className="py-3 pr-4 font-bold text-[#7025C8]">{a.unitCode}</td>
-                          <td className="py-3 pr-4 font-semibold text-[#24123B]">{a.registrationNumber}</td>
-                          <td className="py-3 pr-4 font-mono text-slate-700">{a.lat.toFixed(4)}, {a.lng.toFixed(4)} ({a.baseLocation})</td>
-                          <td className="py-3 pr-4 text-slate-700">{a.roadworthyUntil} · {a.insuranceUntil}</td>
-                          <td className="py-3 text-slate-500">{a.gpsSource}</td>
+              <div className="space-y-5">
+                {section === 'compliance' && <FleetReadinessPanel />}
+                {section === 'gps' && (
+                  <>
+                    <DriverTrackingPanel ambulances={filteredAmbulances} onLocationSent={loadData} />
+                    <GpsDeviceRegistryPanel
+                      ambulances={filteredAmbulances}
+                      canManageDevices={canManageFleet}
+                      canResolveDiscrepancies={canManageFleet}
+                    />
+                  </>
+                )}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                  <h2 className="text-base font-bold text-[#24123B]">
+                    {section === 'gps' ? 'Company Fleet Live GPS Telemetry' : 'Roadworthiness & Insurance Renewal Schedule'}
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 text-slate-500">
+                        <tr>
+                          <th className="py-2.5 pr-4">Unit</th>
+                          <th className="py-2.5 pr-4">Plate Number</th>
+                          <th className="py-2.5 pr-4">Coordinates / Base</th>
+                          <th className="py-2.5 pr-4">Confidence</th>
+                          <th className="py-2.5">GPS Source</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 tabular-nums">
+                        {filteredAmbulances.map((a) => (
+                          <tr key={a.id}>
+                            <td className="py-3 pr-4 font-bold text-[#7025C8]">{a.unitCode}</td>
+                            <td className="py-3 pr-4 font-semibold text-[#24123B]">{a.registrationNumber}</td>
+                            <td className="py-3 pr-4 font-mono text-slate-700">{a.lat.toFixed(4)}, {a.lng.toFixed(4)} ({a.baseLocation})</td>
+                            <td className="py-3 pr-4 text-slate-700 font-semibold">{a.locationConfidence || 'UNKNOWN'}</td>
+                            <td className="py-3 text-slate-500">{a.gpsSource}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}

@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext.tsx';
 import { useNavigation } from '../context/NavigationContext.tsx';
 import { authFetch } from '../lib/firebase.ts';
 import { DashboardShell, type SidebarNavItem } from './DashboardShell.tsx';
+import { InsuranceHmoPanel } from './ecosystem/InsuranceHmoPanel.tsx';
 import type { EmergencyRequest } from '../types/rapid.ts';
 
 interface CorporateAccountItem {
@@ -383,52 +384,55 @@ export const CorporatePortal: React.FC<CorporatePortalProps> = ({ pathname, onNa
         )}
 
         {(section === 'coverage' || section === 'standby') && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {canRequestStandby && (
-              <form onSubmit={handleBookStandby} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs h-fit">
-                <h2 className="text-base font-bold text-[#24123B] flex items-center gap-2">
-                  <CalendarClock className="w-4 h-4 text-[#7025C8]" />
-                  Book Dedicated Standby Ambulance
-                </h2>
-                <input required placeholder="Event or Site Shift Title" value={standbyForm.eventTitle} onChange={(e) => setStandbyForm({ ...standbyForm, eventTitle: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
-                <input required placeholder="Location (e.g. Ikoyi Terminal)" value={standbyForm.location} onChange={(e) => setStandbyForm({ ...standbyForm, location: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input required type="date" value={standbyForm.startDate} onChange={(e) => setStandbyForm({ ...standbyForm, startDate: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2.5" />
-                  <select value={standbyForm.ambulanceCategory} onChange={(e) => setStandbyForm({ ...standbyForm, ambulanceCategory: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2.5 bg-white">
-                    <option value="ALS">ALS Mobile ICU</option>
-                    <option value="BLS">BLS Unit</option>
-                    <option value="MATERNITY">Maternity Unit</option>
-                  </select>
-                </div>
-                <button type="submit" className="w-full rounded-xl bg-[#7025C8] py-2.5 text-white font-bold cursor-pointer">Request Standby Ambulance</button>
-              </form>
-            )}
-
-            <div className={`${canRequestStandby ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-5 space-y-3`}>
-              <h2 className="text-base font-bold text-[#24123B]">{canRequestStandby ? `Scheduled Standby Deployments (${standbys.length})` : 'Company Plan Benefits'}</h2>
-              {canRequestStandby ? (
-                standbys.length === 0 ? (
-                  <p className="text-xs text-slate-500">No standby schedules created yet.</p>
-                ) : (
-                  standbys.map((s) => (
-                    <div key={s.id} className="rounded-xl border border-slate-200 p-3.5 flex items-center justify-between text-xs">
-                      <div>
-                        <p className="font-bold text-sm text-[#24123B]">{s.eventTitle}</p>
-                        <p className="text-slate-500 mt-0.5">{s.location} · {s.startDate} · {s.ambulanceCategory}</p>
-                      </div>
-                      <span className="font-bold text-[#168A50]">{s.status}</span>
-                    </div>
-                  ))
-                )
-              ) : (
-                <div className="text-xs text-slate-600 space-y-2">
-                  <p><strong>Organization:</strong> {account?.companyName}</p>
-                  <p><strong>Plan Tier:</strong> {account?.planTier}</p>
-                  <p><strong>Coverage Rate:</strong> {account?.coveragePct}% of emergency ambulance dispatches</p>
-                  <p><strong>Locations Covered:</strong> {account?.locationsSummary}</p>
-                </div>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {canRequestStandby && (
+                <form onSubmit={handleBookStandby} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 text-xs h-fit">
+                  <h2 className="text-base font-bold text-[#24123B] flex items-center gap-2">
+                    <CalendarClock className="w-4 h-4 text-[#7025C8]" />
+                    Book Dedicated Standby Ambulance
+                  </h2>
+                  <input required placeholder="Event or Site Shift Title" value={standbyForm.eventTitle} onChange={(e) => setStandbyForm({ ...standbyForm, eventTitle: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+                  <input required placeholder="Location (e.g. Ikoyi Terminal)" value={standbyForm.location} onChange={(e) => setStandbyForm({ ...standbyForm, location: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2.5" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input required type="date" value={standbyForm.startDate} onChange={(e) => setStandbyForm({ ...standbyForm, startDate: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2.5" />
+                    <select value={standbyForm.ambulanceCategory} onChange={(e) => setStandbyForm({ ...standbyForm, ambulanceCategory: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2.5 bg-white">
+                      <option value="ALS">ALS Mobile ICU</option>
+                      <option value="BLS">BLS Unit</option>
+                      <option value="MATERNITY">Maternity Unit</option>
+                    </select>
+                  </div>
+                  <button type="submit" className="w-full rounded-xl bg-[#7025C8] py-2.5 text-white font-bold cursor-pointer">Request Standby Ambulance</button>
+                </form>
               )}
+
+              <div className={`${canRequestStandby ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-5 space-y-3`}>
+                <h2 className="text-base font-bold text-[#24123B]">{canRequestStandby ? `Scheduled Standby Deployments (${standbys.length})` : 'Company Plan Benefits'}</h2>
+                {canRequestStandby ? (
+                  standbys.length === 0 ? (
+                    <p className="text-xs text-slate-500">No standby schedules created yet.</p>
+                  ) : (
+                    standbys.map((s) => (
+                      <div key={s.id} className="rounded-xl border border-slate-200 p-3.5 flex items-center justify-between text-xs">
+                        <div>
+                          <p className="font-bold text-sm text-[#24123B]">{s.eventTitle}</p>
+                          <p className="text-slate-500 mt-0.5">{s.location} · {s.startDate} · {s.ambulanceCategory}</p>
+                        </div>
+                        <span className="font-bold text-[#168A50]">{s.status}</span>
+                      </div>
+                    ))
+                  )
+                ) : (
+                  <div className="text-xs text-slate-600 space-y-2">
+                    <p><strong>Organization:</strong> {account?.companyName}</p>
+                    <p><strong>Plan Tier:</strong> {account?.planTier}</p>
+                    <p><strong>Coverage Rate:</strong> {account?.coveragePct}% of emergency ambulance dispatches</p>
+                    <p><strong>Locations Covered:</strong> {account?.locationsSummary}</p>
+                  </div>
+                )}
+              </div>
             </div>
+            {section === 'coverage' && <InsuranceHmoPanel />}
           </div>
         )}
 

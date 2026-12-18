@@ -223,15 +223,29 @@ const AmbulanceMarkerPin: React.FC<{
   const [ref, marker] = useLocalMarkerRef();
   const [open, setOpen] = useState(false);
 
+  const hasConflict = Boolean(ambulance.trackingDiscrepancyActive || ambulance.locationConfidence === 'CONFLICTING');
   const isAvailable = ambulance.status === 'AVAILABLE';
-  const isOffline = ambulance.connectivityStatus === 'OFFLINE' || ambulance.isGpsStale;
-  const bg = isOffline
-    ? 'bg-slate-600'
-    : isAvailable
-      ? 'bg-[#168A50]'
-      : ambulance.status === 'MAINTENANCE'
+  const isOffline = ambulance.connectivityStatus === 'OFFLINE' || ambulance.locationConfidence === 'OFFLINE';
+  const isStale = !isOffline && (Boolean(ambulance.isGpsStale) || ambulance.locationConfidence === 'STALE');
+  const bg = hasConflict
+    ? 'bg-[#E53935] ring-2 ring-amber-300 animate-pulse'
+    : isOffline
+      ? 'bg-slate-600'
+      : isStale
         ? 'bg-[#F0A51B]'
-        : 'bg-[#7025C8]';
+        : isAvailable
+          ? 'bg-[#168A50]'
+          : ambulance.status === 'MAINTENANCE'
+            ? 'bg-amber-600'
+            : 'bg-[#7025C8]';
+
+  const stateLabel = hasConflict
+    ? 'CONFLICTING'
+    : isOffline
+      ? 'OFFLINE'
+      : isStale
+        ? 'STALE'
+        : 'LIVE';
 
   return (
     <>
@@ -247,6 +261,7 @@ const AmbulanceMarkerPin: React.FC<{
           className={`flex items-center gap-1 px-2 py-1 rounded-lg shadow-md border border-white text-white text-[11px] font-bold cursor-pointer ${bg} ${
             selected ? 'ring-2 ring-[#24123B] scale-110' : ''
           }`}
+          title={`${ambulance.unitCode} · ${stateLabel} · ${ambulance.selectedSource || ambulance.gpsSource}`}
         >
           <Truck className="w-3.5 h-3.5" />
           <span>{ambulance.unitCode}</span>
@@ -254,17 +269,40 @@ const AmbulanceMarkerPin: React.FC<{
       </AdvancedMarker>
       {open && (
         <InfoWindow anchor={marker} onClose={() => setOpen(false)}>
-          <div className="p-1.5 text-xs text-slate-900 max-w-[230px]">
-            <p className="font-bold text-[#7025C8]">
-              {ambulance.unitCode} ({ambulance.category})
+          <div className="p-1.5 text-xs text-slate-900 max-w-[260px] space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold text-[#7025C8]">
+                {ambulance.unitCode} ({ambulance.category})
+              </p>
+              <span className={`text-[10px] font-extrabold ${hasConflict ? 'text-[#E53935]' : isOffline ? 'text-slate-500' : isStale ? 'text-amber-700' : 'text-[#168A50]'}`}>
+                {stateLabel}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-700 font-semibold">
+              Reg: {ambulance.registrationNumber} · {ambulance.status.replace(/_/g, ' ')}
             </p>
-            <p className="text-slate-700 font-medium">{ambulance.status.replace(/_/g, ' ')}</p>
-            <p className="text-slate-500 mt-0.5">{ambulance.baseLocation}</p>
-            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-              {ambulance.isGpsStale
-                ? `GPS Warning (${ambulance.gpsAgeMinutes ?? '?'}m old)`
-                : `GPS Fresh · Fuel ${ambulance.fuelLevelPct}%`}
+            {ambulance.driverName && (
+              <p className="text-[11px] text-slate-600">Driver: {ambulance.driverName}</p>
+            )}
+            <p className="text-[11px] text-slate-600">
+              Source: <strong>{(ambulance.selectedSource || ambulance.gpsSource).replace(/_/g, ' ')}</strong>
+              {ambulance.currentAccuracyMeters ? ` (±${Math.round(ambulance.currentAccuracyMeters)}m)` : ''}
             </p>
+            <p className="text-[11px] text-slate-600 tabular-nums">
+              Speed: {ambulance.currentSpeedKmh ?? 0} km/h · Updated: {ambulance.gpsAgeMinutes ?? 0}m ago
+            </p>
+            {ambulance.currentAssignmentRef && (
+              <p className="text-[11px] text-[#7025C8] font-semibold">
+                Assigned: {ambulance.currentAssignmentRef}
+                {ambulance.destinationName ? ` → ${ambulance.destinationName.split(',')[0]}` : ''}
+                {ambulance.etaMinutes ? ` (ETA ${ambulance.etaMinutes}m)` : ''}
+              </p>
+            )}
+            {hasConflict && (
+              <p className="text-[11px] font-bold text-[#E53935]">
+                Conflict: Vehicle vs Phone differ{ambulance.discrepancyMeters ? ` by ${Math.round(ambulance.discrepancyMeters)}m` : ''}!
+              </p>
+            )}
           </div>
         </InfoWindow>
       )}
@@ -387,7 +425,9 @@ export const RapidDispatchMap: React.FC<RapidDispatchMapProps> = ({
   const [routeSummary, setRouteSummary] = useState<{ distanceMeters: number; durationMillis: number } | null>(null);
   const [showEmergencies, setShowEmergencies] = useState(true);
   const [showAmbulances, setShowAmbulances] = useState(true);
-  const [availableOnly, setAvailableOnly] = useState(false);
+  const [unitStatusFilter, setUnitStatusFilter] = useState('');
+  const [ownershipFilter, setOwnershipFilter] = useState('');
+  const [conflictOrStaleOnly, setConflictOrStaleOnly] = useState(false);
   const [showHospitals, setShowHospitals] = useState(true);
   const [showResponders, setShowResponders] = useState(true);
   const [showRoute, setShowRoute] = useState(true);
@@ -424,12 +464,25 @@ export const RapidDispatchMap: React.FC<RapidDispatchMapProps> = ({
     () =>
       showAmbulances
         ? ambulances.filter((a) => {
-            if (availableOnly && a.status !== 'AVAILABLE') return false;
+            if (ownershipFilter && a.ownershipType !== ownershipFilter) return false;
+            if (unitStatusFilter) {
+              if (unitStatusFilter === 'OFFLINE') {
+                if (a.status !== 'OFFLINE' && a.connectivityStatus !== 'OFFLINE' && a.locationConfidence !== 'OFFLINE') return false;
+              } else if (unitStatusFilter === 'ASSIGNED') {
+                if (!['ASSIGNED', 'DISPATCHED'].includes(a.status)) return false;
+              } else if (a.status !== unitStatusFilter) {
+                return false;
+              }
+            }
+            if (conflictOrStaleOnly) {
+              const flagged = Boolean(a.trackingDiscrepancyActive || a.isGpsStale || a.locationConfidence === 'CONFLICTING' || a.locationConfidence === 'STALE');
+              if (!flagged) return false;
+            }
             if (territoryFilter && a.territory !== territoryFilter) return false;
             return true;
           })
         : [],
-    [showAmbulances, ambulances, availableOnly, territoryFilter],
+    [showAmbulances, ambulances, unitStatusFilter, ownershipFilter, conflictOrStaleOnly, territoryFilter],
   );
 
   const visibleHospitals = useMemo(
@@ -522,14 +575,39 @@ export const RapidDispatchMap: React.FC<RapidDispatchMapProps> = ({
           >
             Units ({visibleAmbulances.length})
           </button>
+          <select
+            value={unitStatusFilter}
+            onChange={(e) => setUnitStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]"
+            aria-label="Filter ambulances by status"
+          >
+            <option value="">All Unit States</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="ASSIGNED">Assigned</option>
+            <option value="EN_ROUTE">En Route</option>
+            <option value="AT_SCENE">At Scene</option>
+            <option value="TRANSPORTING">Transporting</option>
+            <option value="OFFLINE">Offline</option>
+            <option value="MAINTENANCE">Maintenance</option>
+          </select>
+          <select
+            value={ownershipFilter}
+            onChange={(e) => setOwnershipFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px]"
+            aria-label="Filter ambulances by ownership"
+          >
+            <option value="">All Fleets</option>
+            <option value="COMPANY_OWNED">RapidAmbulance Fleet</option>
+            <option value="THIRD_PARTY">Provider-Owned</option>
+          </select>
           <button
             type="button"
-            onClick={() => setAvailableOnly((v) => !v)}
+            onClick={() => setConflictOrStaleOnly((v) => !v)}
             className={`px-2.5 py-1 rounded-lg border font-semibold cursor-pointer ${
-              availableOnly ? 'bg-[#7025C8] text-white border-[#7025C8]' : 'bg-white text-slate-600 border-slate-200'
+              conflictOrStaleOnly ? 'bg-[#E53935] text-white border-[#E53935]' : 'bg-white text-slate-600 border-slate-200'
             }`}
           >
-            Available Only
+            Stale / Conflict
           </button>
           <button
             type="button"
@@ -706,11 +784,12 @@ export const RapidDispatchMap: React.FC<RapidDispatchMapProps> = ({
           )}
 
           {/* Compact Map Legend */}
-          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur rounded-lg px-2.5 py-1.5 border border-slate-200 text-[10px] font-semibold text-slate-700 flex items-center gap-3 shadow-sm">
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#E53935]" /> Critical</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#F0A51B]" /> Unassigned</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#168A50]" /> Ready Unit</span>
-            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#7025C8]" /> Dispatched</span>
+          <div className="absolute top-3 left-3 bg-white/90 backdrop-blur rounded-lg px-2.5 py-1.5 border border-slate-200 text-[10px] font-semibold text-slate-700 flex flex-wrap items-center gap-3 shadow-sm">
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#E53935]" /> Critical / Conflict</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#168A50]" /> Live Ready</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#7025C8]" /> Live Active</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#F0A51B]" /> Stale</span>
+            <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-slate-600" /> Offline</span>
             <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#24123B]" /> Hospital</span>
           </div>
         </div>

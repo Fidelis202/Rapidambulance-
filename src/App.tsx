@@ -24,6 +24,7 @@ import { MedicalLogisticsPortal } from './components/MedicalLogisticsPortal.tsx'
 import { FirstResponderPortal } from './components/FirstResponderPortal.tsx';
 import { CorporatePortal } from './components/CorporatePortal.tsx';
 import { SuperAdminPortal } from './components/SuperAdminPortal.tsx';
+import { TransparencyDashboard } from './components/ecosystem/TransparencyDashboard.tsx';
 
 function RapidAmbulanceRouter() {
   const { user, loading, logout } = useAuth();
@@ -146,6 +147,15 @@ function RapidAmbulanceRouter() {
               >
                 Find Hospitals
               </button>
+              <button
+                type="button"
+                onClick={() => navigate('/transparency')}
+                className={`whitespace-nowrap cursor-pointer transition-colors ${
+                  cleanPath.startsWith('/transparency') ? 'text-[#7025C8]' : 'hover:text-[#7025C8]'
+                }`}
+              >
+                Transparency
+              </button>
             </nav>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -205,7 +215,13 @@ function RapidAmbulanceRouter() {
 
       {!isAuthRoute && activePortal === 'public' && !isWelcomeRoute && (
         <main>
-          <PublicPortal pathname={pathname} onNavigate={navigate} />
+          {cleanPath.startsWith('/transparency') ? (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+              <TransparencyDashboard />
+            </div>
+          ) : (
+            <PublicPortal pathname={pathname} onNavigate={navigate} />
+          )}
         </main>
       )}
 

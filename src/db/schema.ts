@@ -1,6 +1,7 @@
 import {
   boolean,
   doublePrecision,
+  index,
   integer,
   jsonb,
   numeric,
@@ -108,6 +109,14 @@ export const ambulances = pgTable('ambulances', {
   heading: doublePrecision('heading').notNull().default(0),
   connectivityStatus: text('connectivity_status').notNull().default('ONLINE'),
   equipmentChecklistOk: boolean('equipment_checklist_ok').notNull().default(true),
+  locationConfidence: text('location_confidence').notNull().default('UNKNOWN'), // HIGH | MEDIUM | LOW | STALE | CONFLICTING | OFFLINE | UNKNOWN
+  currentAccuracyMeters: doublePrecision('current_accuracy_meters').notNull().default(12),
+  currentSpeedKmh: doublePrecision('current_speed_kmh').notNull().default(0),
+  lastVehicleGpsAt: timestamp('last_vehicle_gps_at', { withTimezone: true }),
+  lastPhoneGpsAt: timestamp('last_phone_gps_at', { withTimezone: true }),
+  trackingDiscrepancyActive: boolean('tracking_discrepancy_active').notNull().default(false),
+  activeDriverId: uuid('active_driver_id'),
+  activeDutySessionId: uuid('active_duty_session_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -174,6 +183,7 @@ export const emergencyRequests = pgTable('emergency_requests', {
   targetHospitalId: uuid('target_hospital_id').references(() => hospitals.id),
   corporateId: uuid('corporate_id').references(() => corporateAccounts.id),
   guestTrackingToken: text('guest_tracking_token').notNull().default(''),
+  guestTrackingExpiresAt: timestamp('guest_tracking_expires_at', { withTimezone: true }),
   paymentCoverage: text('payment_coverage').notNull().default('POST_SERVICE'),
   state: text('state').notNull().default('Lagos'),
   lga: text('lga').notNull().default('Eti-Osa'),
@@ -509,20 +519,36 @@ export const emergencyCommunications = pgTable('emergency_communications', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
-export const gpsLocationHistory = pgTable('gps_location_history', {
-  id: uuid('id').defaultRandom().primaryKey(),
-  ambulanceId: uuid('ambulance_id')
-    .references(() => ambulances.id, { onDelete: 'cascade' })
-    .notNull(),
-  emergencyId: uuid('emergency_id'),
-  lat: doublePrecision('lat').notNull(),
-  lng: doublePrecision('lng').notNull(),
-  heading: doublePrecision('heading').notNull().default(0),
-  speedKmh: doublePrecision('speed_kmh').notNull().default(0),
-  accuracyMeters: integer('accuracy_meters').notNull().default(12),
-  gpsSource: text('gps_source').notNull().default('ONBOARD_TELEMETRY'),
-  recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const gpsLocationHistory = pgTable(
+  'gps_location_history',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .notNull(),
+    emergencyId: uuid('emergency_id'),
+    driverId: uuid('driver_id'),
+    dutySessionId: uuid('duty_session_id'),
+    assignmentId: uuid('assignment_id'),
+    deviceId: uuid('device_id'),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    heading: doublePrecision('heading').notNull().default(0),
+    speedKmh: doublePrecision('speed_kmh').notNull().default(0),
+    accuracyMeters: integer('accuracy_meters').notNull().default(12),
+    gpsSource: text('gps_source').notNull().default('ONBOARD_TELEMETRY'), // VEHICLE_GPS | DRIVER_PHONE_GPS | MANUAL_FALLBACK | ONBOARD_TELEMETRY
+    isBuffered: boolean('is_buffered').notNull().default(false),
+    isRejected: boolean('is_rejected').notNull().default(false),
+    rejectionReason: text('rejection_reason').notNull().default(''),
+    discrepancyFlag: boolean('discrepancy_flag').notNull().default(false),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_gps_hist_amb_recorded').on(table.ambulanceId, table.recordedAt),
+    index('idx_gps_hist_session').on(table.dutySessionId),
+  ],
+);
 
 export const dispatcherShifts = pgTable('dispatcher_shifts', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -618,3 +644,546 @@ export const dispatchNotificationLogs = pgTable('dispatch_notification_logs', {
   lastError: text('last_error').notNull().default(''),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+// ==================== PHASE 1–5 ADVANCED ECOSYSTEM TABLES ====================
+
+// Feature 1: RapidID Digital Medical Identity (encrypted at rest, opaque QR hash)
+export const rapidIds = pgTable('rapid_ids', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull()
+    .unique(),
+  rapidIdCode: text('rapid_id_code').notNull().unique(),
+  qrTokenHash: text('qr_token_hash').notNull().unique(),
+  qrTokenLast4: text('qr_token_last4').notNull().default(''),
+  bloodGroupVerified: boolean('blood_group_verified').notNull().default(false),
+  bloodGroup: text('blood_group').notNull().default(''),
+  encryptedMedicalJson: text('encrypted_medical_json').notNull(),
+  preferredHospitalId: uuid('preferred_hospital_id').references(() => hospitals.id),
+  allowNonEmergencyView: boolean('allow_non_emergency_view').notNull().default(false),
+  allowEmergencyBreakGlass: boolean('allow_emergency_break_glass').notNull().default(true),
+  shareWithFamily: boolean('share_with_family').notNull().default(false),
+  ndpaConsentVersion: text('ndpa_consent_version').notNull().default('NDPA-2023-v1'),
+  ndpaConsentAt: timestamp('ndpa_consent_at', { withTimezone: true }).defaultNow().notNull(),
+  consentWithdrawnAt: timestamp('consent_withdrawn_at', { withTimezone: true }),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const rapidIdAccessLogs = pgTable('rapid_id_access_logs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  rapidId: uuid('rapid_id')
+    .references(() => rapidIds.id, { onDelete: 'cascade' })
+    .notNull(),
+  accessorUserId: text('accessor_user_id').notNull(),
+  accessorName: text('accessor_name').notNull(),
+  accessorRole: text('accessor_role').notNull(),
+  accessorOrgId: text('accessor_org_id').notNull().default(''),
+  accessMode: text('access_mode').notNull().default('STANDARD'),
+  reason: text('reason').notNull(),
+  fieldsAccessedJson: jsonb('fields_accessed_json').notNull().default([]),
+  ipAddress: text('ip_address').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 2: Family Emergency Circle
+export const familyGroups = pgTable('family_groups', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ownerUserId: uuid('owner_user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull()
+    .unique(),
+  groupName: text('group_name').notNull(),
+  defaultNotifySms: boolean('default_notify_sms').notNull().default(true),
+  defaultNotifyInApp: boolean('default_notify_in_app').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const familyMembers = pgTable('family_members', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  familyGroupId: uuid('family_group_id')
+    .references(() => familyGroups.id, { onDelete: 'cascade' })
+    .notNull(),
+  linkedUserId: uuid('linked_user_id').references(() => users.id),
+  fullName: text('full_name').notNull(),
+  relationship: text('relationship').notNull(),
+  phone: text('phone').notNull(),
+  email: text('email').notNull().default(''),
+  dateOfBirth: text('date_of_birth').notNull().default(''),
+  bloodGroup: text('blood_group').notNull().default(''),
+  allergiesNote: text('allergies_note').notNull().default(''),
+  isDependant: boolean('is_dependant').notNull().default(false),
+  canTrackEmergencies: boolean('can_track_emergencies').notNull().default(true),
+  canViewMedicalSummary: boolean('can_view_medical_summary').notNull().default(false),
+  notifyOnSos: boolean('notify_on_sos').notNull().default(true),
+  consentStatus: text('consent_status').notNull().default('ACTIVE'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const familyNotifications = pgTable('family_notifications', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  familyGroupId: uuid('family_group_id')
+    .references(() => familyGroups.id, { onDelete: 'cascade' })
+    .notNull(),
+  emergencyId: uuid('emergency_id').references(() => emergencyRequests.id, { onDelete: 'cascade' }),
+  recipientName: text('recipient_name').notNull(),
+  recipientPhone: text('recipient_phone').notNull(),
+  channel: text('channel').notNull().default('IN_APP'),
+  trackingShareToken: text('tracking_share_token').notNull().default(''),
+  trackingExpiresAt: timestamp('tracking_expires_at', { withTimezone: true }),
+  messageBody: text('message_body').notNull(),
+  deliveryStatus: text('delivery_status').notNull().default('IN_APP_RECORDED'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 3: Low-Network Emergency Channels (SMS / USSD / Voice / WhatsApp)
+export const emergencyChannelLogs = pgTable('emergency_channel_logs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  idempotencyKey: text('idempotency_key').notNull().unique(),
+  channel: text('channel').notNull(), // SMS | USSD | VOICE | WHATSAPP
+  senderContact: text('sender_contact').notNull(),
+  rawPayload: text('raw_payload').notNull(),
+  parsedLocation: text('parsed_location').notNull().default(''),
+  parsedCategory: text('parsed_category').notNull().default(''),
+  parsedCallback: text('parsed_callback').notNull().default(''),
+  locationPrecision: text('location_precision').notNull().default('APPROXIMATE_TEXT'),
+  signatureVerified: boolean('signature_verified').notNull().default(false),
+  gatewayStatus: text('gateway_status').notNull().default('RECEIVED_UNVERIFIED'),
+  linkedEmergencyId: uuid('linked_emergency_id').references(() => emergencyRequests.id),
+  notes: text('notes').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const ussdSessions = pgTable('ussd_sessions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  sessionId: text('session_id').notNull().unique(),
+  phoneNumber: text('phone_number').notNull(),
+  serviceCode: text('service_code').notNull().default('*347*112#'),
+  currentStep: text('current_step').notNull().default('WELCOME'),
+  dataJson: jsonb('data_json').notNull().default({}),
+  status: text('status').notNull().default('ACTIVE'),
+  linkedEmergencyId: uuid('linked_emergency_id'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 4: RapidCare Family & Corporate Membership
+export const membershipPlans = pgTable('membership_plans', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  planCode: text('plan_code').notNull().unique(),
+  name: text('name').notNull(),
+  membershipType: text('membership_type').notNull(), // INDIVIDUAL | FAMILY | SMALL_BUSINESS | CORPORATE | INSTITUTIONAL | EVENT_COVERAGE
+  priceNgn: numeric('price_ngn', { precision: 12, scale: 2 }).notNull(),
+  billingCycle: text('billing_cycle').notNull().default('ANNUAL'), // MONTHLY | ANNUAL | EVENT
+  maxBeneficiaries: integer('max_beneficiaries').notNull().default(1),
+  serviceTerritoriesJson: jsonb('service_territories_json').notNull().default(['Lagos']),
+  benefitsJson: jsonb('benefits_json').notNull().default([]),
+  coverageLimitsText: text('coverage_limits_text').notNull().default(''),
+  cancellationPolicy: text('cancellation_policy').notNull().default('Cancel anytime before renewal date; no automatic debit without consent.'),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const memberships = pgTable('memberships', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  planId: uuid('plan_id')
+    .references(() => membershipPlans.id)
+    .notNull(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  corporateId: uuid('corporate_id').references(() => corporateAccounts.id),
+  sponsorName: text('sponsor_name').notNull().default('Self-funded'),
+  status: text('status').notNull().default('PENDING_PAYMENT'), // PENDING_PAYMENT | ACTIVE | EXPIRED | CANCELLED
+  autoDebitAuthorized: boolean('auto_debit_authorized').notNull().default(false),
+  startsAt: timestamp('starts_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  paymentReference: text('payment_reference').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const membershipBeneficiaries = pgTable('membership_beneficiaries', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  membershipId: uuid('membership_id')
+    .references(() => memberships.id, { onDelete: 'cascade' })
+    .notNull(),
+  fullName: text('full_name').notNull(),
+  relationship: text('relationship').notNull().default('SELF'),
+  status: text('status').notNull().default('ACTIVE'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 6: Hospital Capacity Audit History
+export const hospitalCapacityHistory = pgTable('hospital_capacity_history', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  hospitalId: uuid('hospital_id')
+    .references(() => hospitals.id, { onDelete: 'cascade' })
+    .notNull(),
+  reportedByUserId: text('reported_by_user_id').notNull(),
+  reportedByName: text('reported_by_name').notNull(),
+  receivingStatus: text('receiving_status').notNull(),
+  icuBedsAvailable: integer('icu_beds_available').notNull().default(0),
+  icuStatus: text('icu_status').notNull().default('UNKNOWN'),
+  generalBedsAvailable: integer('general_beds_available').notNull().default(0),
+  generalStatus: text('general_status').notNull().default('UNKNOWN'),
+  maternityBedsAvailable: integer('maternity_beds_available').notNull().default(0),
+  maternityStatus: text('maternity_status').notNull().default('UNKNOWN'),
+  neonatalBedsAvailable: integer('neonatal_beds_available').notNull().default(0),
+  neonatalStatus: text('neonatal_status').notNull().default('UNKNOWN'),
+  theatreAvailable: boolean('theatre_available').notNull().default(false),
+  source: text('source').notNull().default('HOSPITAL_PORTAL'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 7: Digital Pre-Arrival Hospital Handover
+export const patientHandovers = pgTable('patient_handovers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  emergencyId: uuid('emergency_id')
+    .references(() => emergencyRequests.id, { onDelete: 'cascade' })
+    .notNull(),
+  hospitalId: uuid('hospital_id')
+    .references(() => hospitals.id)
+    .notNull(),
+  ambulanceId: uuid('ambulance_id').references(() => ambulances.id),
+  rapidIdCode: text('rapid_id_code').notNull().default(''),
+  patientLabel: text('patient_label').notNull().default('Unidentified Patient'),
+  emergencyCategory: text('emergency_category').notNull(),
+  presentingConcerns: text('presenting_concerns').notNull(),
+  observationsJson: jsonb('observations_json').notNull().default({}),
+  careProvided: text('care_provided').notNull().default(''),
+  allergiesAndHistory: text('allergies_and_history').notNull().default(''),
+  specialReceivingNeeds: text('special_receiving_needs').notNull().default(''),
+  etaMinutes: integer('eta_minutes'),
+  status: text('status').notNull().default('SENT'), // SENT | ACKNOWLEDGED | INFO_REQUESTED | COMPLETED
+  hospitalResponseNote: text('hospital_response_note').notNull().default(''),
+  preparedByUserId: text('prepared_by_user_id').notNull(),
+  preparedByName: text('prepared_by_name').notNull(),
+  acknowledgedByName: text('acknowledged_by_name').notNull().default(''),
+  acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 13 & 14: RapidFleet OS Inspections, Fuel, Expenses & Compliance Decisions
+export const vehicleInspections = pgTable('vehicle_inspections', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ambulanceId: uuid('ambulance_id')
+    .references(() => ambulances.id, { onDelete: 'cascade' })
+    .notNull(),
+  inspectorName: text('inspector_name').notNull(),
+  inspectorRole: text('inspector_role').notNull(),
+  overallResult: text('overall_result').notNull().default('PASS'), // PASS | FAIL | CONDITIONAL
+  roadworthyOk: boolean('roadworthy_ok').notNull().default(true),
+  insuranceOk: boolean('insurance_ok').notNull().default(true),
+  medicalEquipmentOk: boolean('medical_equipment_ok').notNull().default(true),
+  oxygenLevelOk: boolean('oxygen_level_ok').notNull().default(true),
+  commsOk: boolean('comms_ok').notNull().default(true),
+  deficienciesNote: text('deficiencies_note').notNull().default(''),
+  nextInspectionDue: text('next_inspection_due').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const fleetFuelRecords = pgTable('fleet_fuel_records', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ambulanceId: uuid('ambulance_id')
+    .references(() => ambulances.id, { onDelete: 'cascade' })
+    .notNull(),
+  litres: doublePrecision('litres').notNull(),
+  costNgn: numeric('cost_ngn', { precision: 12, scale: 2 }).notNull(),
+  odometerKm: integer('odometer_km').notNull().default(0),
+  stationName: text('station_name').notNull().default(''),
+  recordedBy: text('recorded_by').notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const fleetExpenses = pgTable('fleet_expenses', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  ambulanceId: uuid('ambulance_id')
+    .references(() => ambulances.id, { onDelete: 'cascade' })
+    .notNull(),
+  category: text('category').notNull(), // REPAIR | SERVICE | INSURANCE | TYRES | EQUIPMENT | LICENCE | OTHER
+  description: text('description').notNull(),
+  amountNgn: numeric('amount_ngn', { precision: 12, scale: 2 }).notNull(),
+  recordedBy: text('recorded_by').notNull(),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 15: Health Insurance & HMO Integration
+export const insuranceProviders = pgTable('insurance_providers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  nhiaCode: text('nhia_code').notNull().default(''),
+  adapterKey: text('adapter_key').notNull().default('MANUAL_VERIFICATION'),
+  contactEmail: text('contact_email').notNull().default(''),
+  contactPhone: text('contact_phone').notNull().default(''),
+  status: text('status').notNull().default('PENDING_INTEGRATION'), // ACTIVE | PENDING_INTEGRATION | SUSPENDED
+  coverageSummary: text('coverage_summary').notNull().default('Emergency ambulance transport subject to plan benefits.'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const insuranceEligibilityChecks = pgTable('insurance_eligibility_checks', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  providerId: uuid('provider_id')
+    .references(() => insuranceProviders.id)
+    .notNull(),
+  memberNumber: text('member_number').notNull(),
+  patientName: text('patient_name').notNull(),
+  requestedCategory: text('requested_category').notNull(),
+  status: text('status').notNull().default('MANUAL_VERIFICATION_REQUIRED'),
+  corporateId: uuid('corporate_id').references(() => corporateAccounts.id),
+  notes: text('notes').notNull().default(''),
+  checkedBy: text('checked_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const insuranceAuthorisations = pgTable('insurance_authorisations', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  providerId: uuid('provider_id')
+    .references(() => insuranceProviders.id)
+    .notNull(),
+  emergencyId: uuid('emergency_id').references(() => emergencyRequests.id),
+  memberNumber: text('member_number').notNull(),
+  authorisationCode: text('authorisation_code').notNull(),
+  approvedLimitNgn: numeric('approved_limit_ngn', { precision: 12, scale: 2 }).notNull().default('0.00'),
+  status: text('status').notNull().default('PENDING'), // PENDING | APPROVED | DECLINED
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const insuranceClaims = pgTable('insurance_claims', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  providerId: uuid('provider_id')
+    .references(() => insuranceProviders.id)
+    .notNull(),
+  emergencyId: uuid('emergency_id').references(() => emergencyRequests.id),
+  corporateId: uuid('corporate_id').references(() => corporateAccounts.id),
+  claimRef: text('claim_ref').notNull().unique(),
+  memberNumber: text('member_number').notNull(),
+  claimedAmountNgn: numeric('claimed_amount_ngn', { precision: 12, scale: 2 }).notNull(),
+  status: text('status').notNull().default('SUBMITTED'), // SUBMITTED | UNDER_REVIEW | APPROVED | PAID | REJECTED
+  notes: text('notes').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 18 & 20: Air & Water Rescue + Emergency Network Partnership Management
+export const partnerOrganisations = pgTable('partner_organisations', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  partnerType: text('partner_type').notNull(), // AIR_AMBULANCE | BOAT_AMBULANCE | WATER_RESCUE | HOSPITAL | PROVIDER | BLOOD_BANK | OXYGEN_SUPPLIER | MEDICAL_VENDOR | HMO | CORPORATE | EVENT_ORGANISER
+  territory: text('territory').notNull().default('Lagos'),
+  contactPerson: text('contact_person').notNull(),
+  phone: text('phone').notNull(),
+  email: text('email').notNull(),
+  licenceRef: text('licence_ref').notNull().default(''),
+  fleetOrAssetSummary: text('fleet_or_asset_summary').notNull().default(''),
+  serviceLimitations: text('service_limitations').notNull().default(''),
+  approvalStatus: text('approval_status').notNull().default('PENDING_REVIEW'), // PENDING_REVIEW | APPROVED | SUSPENDED | REJECTED
+  agreementValidUntil: text('agreement_valid_until').notNull().default(''),
+  operationalActive: boolean('operational_active').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Feature 12: RapidAssist Multilingual AI Interaction Logs (minimised, non-diagnostic)
+export const aiInteractionLogs = pgTable('ai_interaction_logs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: text('user_id').notNull().default('guest'),
+  language: text('language').notNull().default('en'), // en | pcm
+  channel: text('channel').notNull().default('RAPIDASSIST_WEB'),
+  summary: text('summary').notNull(),
+  detectedCategory: text('detected_category').notNull().default(''),
+  urgencySignal: text('urgency_signal').notNull().default('STANDARD'),
+  escalatedToHuman: boolean('escalated_to_human').notNull().default(false),
+  modelUsed: text('model_used').notNull().default('gemini-4-hydrogen'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// ==================== HYBRID VEHICLE & DRIVER GPS TRACKING SYSTEM ====================
+
+export const gpsDeviceProviders = pgTable('gps_device_providers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  providerKey: text('provider_key').notNull().unique(), // e.g. TRACCAR_HTTP | TELTONIKA_GATEWAY | GENERIC_WEBHOOK | QUECLINK_API
+  displayName: text('display_name').notNull(),
+  protocolType: text('protocol_type').notNull().default('HTTP_WEBHOOK'), // HTTP_WEBHOOK | REST_POLLING | TCP_GATEWAY | CLOUD_API
+  authScheme: text('auth_scheme').notNull().default('HMAC_SHA256'), // HMAC_SHA256 | BEARER_DEVICE_TOKEN | API_KEY_HEADER
+  signatureHeader: text('signature_header').notNull().default('x-gps-signature'),
+  status: text('status').notNull().default('ACTIVE'), // ACTIVE | PENDING_CREDENTIALS | DISABLED
+  configMetaJson: jsonb('config_meta_json').notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const gpsDevices = pgTable(
+  'gps_devices',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    deviceRef: text('device_ref').notNull().unique(), // Unique hardware reference / serial
+    imeiMasked: text('imei_masked').notNull().default(''),
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .notNull(),
+    providerId: uuid('provider_id').references(() => providers.id), // Owning ambulance provider (null for COMPANY_OWNED)
+    ownershipType: text('ownership_type').notNull().default('COMPANY_OWNED'),
+    integrationProviderId: uuid('integration_provider_id').references(() => gpsDeviceProviders.id),
+    providerKey: text('provider_key').notNull().default('GENERIC_WEBHOOK'),
+    simStatus: text('sim_status').notNull().default('UNKNOWN'), // ACTIVE | LOW_DATA | INACTIVE | UNKNOWN
+    installationStatus: text('installation_status').notNull().default('INSTALLED'), // PENDING_INSTALL | INSTALLED | REMOVED | FAULTY
+    deviceStatus: text('device_status').notNull().default('ONLINE'), // ONLINE | STALE | OFFLINE | TAMPERED | DISABLED
+    deviceSecretHash: text('device_secret_hash').notNull(), // SHA-256 hash of device webhook token (raw shown once)
+    deviceSecretLast4: text('device_secret_last4').notNull().default(''),
+    lastReportAt: timestamp('last_report_at', { withTimezone: true }),
+    lastLat: doublePrecision('last_lat'),
+    lastLng: doublePrecision('last_lng'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_gps_devices_ambulance').on(table.ambulanceId),
+    index('idx_gps_devices_provider').on(table.providerId),
+    index('idx_gps_devices_status').on(table.deviceStatus),
+  ],
+);
+
+export const driverTrackingSessions = pgTable(
+  'driver_tracking_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .notNull(),
+    driverUserId: uuid('driver_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    crewMemberId: uuid('crew_member_id').references(() => crewMembers.id),
+    providerId: uuid('provider_id').references(() => providers.id),
+    ownershipType: text('ownership_type').notNull().default('COMPANY_OWNED'),
+    deviceIdentifier: text('device_identifier').notNull().default(''), // Pseudonymous browser/app device ID
+    trackingSource: text('tracking_source').notNull().default('DRIVER_PHONE_GPS'), // DRIVER_PHONE_GPS | ANDROID_BACKGROUND
+    status: text('status').notNull().default('ACTIVE'), // ACTIVE | STOPPED | EXPIRED
+    policyAcknowledged: boolean('policy_acknowledged').notNull().default(true),
+    consentTimestamp: timestamp('consent_timestamp', { withTimezone: true }).defaultNow().notNull(),
+    reportingIntervalSec: integer('reporting_interval_sec').notNull().default(30),
+    backgroundSupported: boolean('background_supported').notNull().default(false),
+    networkStatus: text('network_status').notNull().default('ONLINE'),
+    lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+    lastLat: doublePrecision('last_lat'),
+    lastLng: doublePrecision('last_lng'),
+    lastAccuracyMeters: doublePrecision('last_accuracy_meters'),
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stopReason: text('stop_reason').notNull().default(''),
+  },
+  (table) => [
+    index('idx_driver_sess_amb_status').on(table.ambulanceId, table.status),
+    index('idx_driver_sess_driver_status').on(table.driverUserId, table.status),
+  ],
+);
+
+export const ambulanceLocations = pgTable(
+  'ambulance_locations',
+  {
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .primaryKey(),
+    lat: doublePrecision('lat').notNull(),
+    lng: doublePrecision('lng').notNull(),
+    selectedSource: text('selected_source').notNull().default('ONBOARD_TELEMETRY'), // VEHICLE_GPS | DRIVER_PHONE_GPS | MANUAL_FALLBACK | ONBOARD_TELEMETRY
+    confidence: text('confidence').notNull().default('MEDIUM'), // HIGH | MEDIUM | LOW | STALE | CONFLICTING | OFFLINE
+    accuracyMeters: doublePrecision('accuracy_meters').notNull().default(12),
+    speedKmh: doublePrecision('speed_kmh').notNull().default(0),
+    heading: doublePrecision('heading').notNull().default(0),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).defaultNow().notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+    driverId: uuid('driver_id'),
+    dutySessionId: uuid('duty_session_id'),
+    assignmentId: uuid('assignment_id'),
+    vehicleGpsLat: doublePrecision('vehicle_gps_lat'),
+    vehicleGpsLng: doublePrecision('vehicle_gps_lng'),
+    vehicleGpsAccuracy: doublePrecision('vehicle_gps_accuracy'),
+    vehicleGpsAt: timestamp('vehicle_gps_at', { withTimezone: true }),
+    phoneGpsLat: doublePrecision('phone_gps_lat'),
+    phoneGpsLng: doublePrecision('phone_gps_lng'),
+    phoneGpsAccuracy: doublePrecision('phone_gps_accuracy'),
+    phoneGpsAt: timestamp('phone_gps_at', { withTimezone: true }),
+    isStale: boolean('is_stale').notNull().default(false),
+    hasDiscrepancy: boolean('has_discrepancy').notNull().default(false),
+    discrepancyMeters: doublePrecision('discrepancy_meters'),
+    recommendedIntervalSec: integer('recommended_interval_sec').notNull().default(30),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_amb_loc_recorded').on(table.recordedAt),
+    index('idx_amb_loc_source_conf').on(table.selectedSource, table.confidence),
+  ],
+);
+
+export const locationDiscrepancies = pgTable(
+  'location_discrepancies',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .notNull(),
+    vehicleLat: doublePrecision('vehicle_lat').notNull(),
+    vehicleLng: doublePrecision('vehicle_lng').notNull(),
+    vehicleRecordedAt: timestamp('vehicle_recorded_at', { withTimezone: true }).notNull(),
+    phoneLat: doublePrecision('phone_lat').notNull(),
+    phoneLng: doublePrecision('phone_lng').notNull(),
+    phoneRecordedAt: timestamp('phone_recorded_at', { withTimezone: true }).notNull(),
+    distanceMeters: doublePrecision('distance_meters').notNull(),
+    severity: text('severity').notNull().default('WARNING'), // WARNING | CRITICAL
+    status: text('status').notNull().default('OPEN'), // OPEN | ACKNOWLEDGED | RESOLVED
+    notes: text('notes').notNull().default(''),
+    detectedAt: timestamp('detected_at', { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: text('resolved_by').notNull().default(''),
+  },
+  (table) => [
+    index('idx_loc_disc_amb_status').on(table.ambulanceId, table.status),
+    index('idx_loc_disc_detected').on(table.detectedAt),
+  ],
+);
+
+export const trackingWebhookEvents = pgTable(
+  'tracking_webhook_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    providerKey: text('provider_key').notNull().default('GENERIC_WEBHOOK'),
+    deviceRef: text('device_ref').notNull(),
+    ambulanceId: uuid('ambulance_id').references(() => ambulances.id, { onDelete: 'set null' }),
+    signatureVerified: boolean('signature_verified').notNull().default(false),
+    processingStatus: text('processing_status').notNull().default('ACCEPTED'), // ACCEPTED | DEDUPLICATED | REJECTED
+    rejectionReason: text('rejection_reason').notNull().default(''),
+    payloadJson: jsonb('payload_json').notNull().default({}),
+    receivedAt: timestamp('received_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_track_wh_device').on(table.deviceRef, table.receivedAt),
+  ],
+);
+
+export const trackingDeviceHealth = pgTable(
+  'tracking_device_health',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    deviceId: uuid('device_id')
+      .references(() => gpsDevices.id, { onDelete: 'cascade' })
+      .notNull(),
+    ambulanceId: uuid('ambulance_id')
+      .references(() => ambulances.id, { onDelete: 'cascade' })
+      .notNull(),
+    batteryPct: integer('battery_pct'),
+    signalStrength: integer('signal_strength'), // 0-100 or RSSI
+    satelliteCount: integer('satellite_count'),
+    onlineStatus: text('online_status').notNull().default('ONLINE'), // ONLINE | DEGRADED | OFFLINE
+    lastError: text('last_error').notNull().default(''),
+    reportedAt: timestamp('reported_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_track_health_dev_reported').on(table.deviceId, table.reportedAt),
+  ],
+);

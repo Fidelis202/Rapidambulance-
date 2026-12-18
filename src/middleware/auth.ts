@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { eq } from 'drizzle-orm';
+import { eq, ilike } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { users, userSessions } from '../db/schema.ts';
@@ -135,22 +135,43 @@ export async function resolveAuthFromCredentials(
           decoded.email_verified === true &&
           email.toLowerCase() === superAdminEmail;
 
-        const inserted = await db
-          .insert(users)
-          .values({
-            uid: decoded.uid,
-            email,
-            fullName,
-            role: isConfiguredOwner ? 'SUPER_ADMIN' : 'PATIENT',
-            accountStatus: 'ACTIVE',
-            verificationStatus: 'VERIFIED',
-          })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: { email },
-          })
-          .returning();
-        dbUser = inserted[0];
+        const existingByEmail =
+          decoded.email_verified === true && decoded.email
+            ? await db.select().from(users).where(ilike(users.email, email.toLowerCase())).limit(1)
+            : [];
+
+        if (
+          existingByEmail.length > 0 &&
+          (existingByEmail[0].uid.startsWith('local_') || existingByEmail[0].uid.startsWith('admin_'))
+        ) {
+          const [linked] = await db
+            .update(users)
+            .set({
+              uid: decoded.uid,
+              role: isConfiguredOwner ? 'SUPER_ADMIN' : existingByEmail[0].role,
+              updatedAt: new Date(),
+            })
+            .where(eq(users.id, existingByEmail[0].id))
+            .returning();
+          dbUser = linked;
+        } else {
+          const inserted = await db
+            .insert(users)
+            .values({
+              uid: decoded.uid,
+              email,
+              fullName,
+              role: isConfiguredOwner ? 'SUPER_ADMIN' : 'PATIENT',
+              accountStatus: 'ACTIVE',
+              verificationStatus: 'VERIFIED',
+            })
+            .onConflictDoUpdate({
+              target: users.uid,
+              set: { email },
+            })
+            .returning();
+          dbUser = inserted[0];
+        }
       }
       return { dbUser, firebaseDecoded: decoded, method: 'firebase' };
     } catch {
